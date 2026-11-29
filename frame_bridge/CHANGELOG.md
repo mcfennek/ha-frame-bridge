@@ -11,6 +11,7 @@
   - REST: `GET/PUT/PATCH/DELETE /api/todo`, `POST /api/todo/image`, `/api/todo/image/import`, `/api/todo/restyle`, `/api/todo/display`, `GET /api/todo/picture`.
   - MCP-Werkzeuge: `get_todo_list`, `set_todo_list`, `update_todo_list`, `import_todo_image`, `restyle_todo_list`, `show_todo_list`, `clear_todo_list`.
   - Neue Optionen: `openai_api_key`, `todo_render_mode`, `todo_style`, `ai_image_model`, `ai_text_model`, `ai_image_size`, `ai_image_quality`. Ohne API-Schlüssel funktioniert die Liste mit einem Standard-Hintergrund.
+- Weboberfläche: neuer Bereich **Todo-Liste** – Vorschau, Einträge abhaken/hinzufügen/entfernen, Kategorien, neue Liste aus Text, Bild einer Liste übernehmen, neu gestalten, löschen.
 - Schrift Inter (SIL Open Font License) wird mitgeliefert.
 - Behoben: ungültiges YAML in den Übersetzungen der Option `ai_matte`.
 

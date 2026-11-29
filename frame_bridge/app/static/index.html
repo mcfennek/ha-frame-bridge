@@ -14,10 +14,16 @@
       <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6.5" y="7.5" width="11" height="9"/><path d="M6.5 15l3.2-3.2 2.3 2.3 1.7-1.7 3.8 3.8"/></svg>
       <h1>The Frame Bridge</h1>
     </div>
+    <div class="row">
+    <button class="btn ghost" id="btn-todo" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5"/><rect x="3.5" y="16.5" width="3" height="3" rx=".5"/></svg>
+      <span id="todo-label">Todo-Liste</span>
+    </button>
     <button class="btn ghost" id="btn-settings" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       <span id="settings-label">Einstellungen</span>
     </button>
+    </div>
   </header>
 
   <!-- ============ Main view ============ -->
@@ -95,6 +101,71 @@
       <div id="panel-local" class="grid"></div>
       <div id="panel-tv" class="grid" hidden></div>
     </section>
+  </main>
+
+  <!-- ============ To-do view ============ -->
+  <main id="view-todo" hidden>
+    <section class="panel todo-head">
+      <div class="todo-preview"><img id="todo-img" alt="Todo-Bild"><span id="todo-noimg">Noch kein Bild</span></div>
+      <div class="todo-info">
+        <h2 id="todo-title-h">Todo-Liste</h2>
+        <p class="status" id="todo-status"><span class="dot"></span><span>…</span></p>
+        <p class="hint" id="todo-meta"></p>
+        <label class="check"><input type="checkbox" id="todo-display"> Änderungen sofort auf dem Fernseher zeigen</label>
+        <div class="row">
+          <button class="btn primary" id="todo-show" type="button">Auf TV anzeigen</button>
+          <button class="btn" id="todo-restyle-btn" type="button">Neu gestalten …</button>
+          <button class="btn danger" id="todo-clear" type="button">Liste löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="todo-edit" hidden>
+      <div class="row between"><h2>Einträge</h2><span class="hint">Haken setzen = erledigt</span></div>
+      <div id="todo-cats" class="todo-cats"></div>
+      <form class="todo-newcat" id="todo-newcat">
+        <input type="text" id="todo-newcat-name" placeholder="Neue Kategorie" maxlength="120" required>
+        <input type="text" id="todo-newcat-item" placeholder="Erster Eintrag" maxlength="120" required>
+        <button class="btn soft" type="submit">Hinzufügen</button>
+      </form>
+    </section>
+
+    <section class="panel" id="todo-restyle" hidden>
+      <h2>Aussehen</h2>
+      <label class="field"><span>Gestaltungswunsch für die KI</span>
+        <input type="text" id="todo-restyle-style" maxlength="400" placeholder="z. B. Kreidetafel in einer Bäckerei"></label>
+      <fieldset class="seg" id="todo-restyle-mode">
+        <legend>Darstellung</legend>
+        <label><input type="radio" name="rmode" value="hybrid" checked><span>Hybrid</span></label>
+        <label><input type="radio" name="rmode" value="ai"><span>KI malt alles</span></label>
+      </fieldset>
+      <div class="row"><button class="btn primary" id="todo-restyle-go" type="button">Neu gestalten</button></div>
+    </section>
+
+    <section class="panel">
+      <details id="todo-new-wrap">
+        <summary><h2 class="inline">Neue Liste anlegen</h2></summary>
+        <form class="todo-new" id="todo-new">
+          <label class="field"><span>Titel</span><input type="text" id="todo-new-title" maxlength="120" placeholder="z. B. Wochenende"></label>
+          <label class="field"><span>Kategorien und Einträge – eine Kategorie pro Zeile, erledigte mit *</span>
+            <textarea id="todo-new-text" rows="5" required placeholder="Einkaufen: Brot*, Butter, Milch*&#10;Aufräumen: Wohnzimmer*, Bad"></textarea></label>
+          <label class="field"><span>Gestaltungswunsch (optional)</span><input type="text" id="todo-new-style" maxlength="400"></label>
+          <fieldset class="seg" id="todo-new-mode">
+            <legend>Darstellung</legend>
+            <label><input type="radio" name="nmode" value="hybrid" checked><span>Hybrid</span></label>
+            <label><input type="radio" name="nmode" value="ai"><span>KI malt alles</span></label>
+          </fieldset>
+          <p class="hint">Hybrid: Die KI malt nur den Hintergrund, die Liste schreibt das Add-on exakt darauf. Eine bestehende Liste wird ersetzt.</p>
+          <div class="row"><button class="btn primary" type="submit">Anlegen und anzeigen</button></div>
+        </form>
+        <div class="todo-upload">
+          <h3>… oder Bild einer Liste übernehmen</h3>
+          <p class="hint">Foto eines Zettels, Whiteboards oder eine Grafik. Die KI liest die Einträge aus, das Bild wird so angezeigt und bei Änderungen weiterbearbeitet.</p>
+          <label class="btn soft">Bild auswählen<input type="file" id="todo-file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        </div>
+      </details>
+    </section>
+    <p class="msg" id="todo-msg" role="status"></p>
   </main>
 
   <!-- ============ Settings view ============ -->

@@ -182,6 +182,35 @@ figcaption { display: grid; gap: 1px; padding: 0 2px; }
 .swatches input:checked + span { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 .chips input:focus-visible + span, .swatches input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* to-do */
+.row.between { justify-content: space-between; }
+.todo-head { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+@media (max-width: 720px) { .todo-head { grid-template-columns: 1fr; } }
+.todo-preview { aspect-ratio: 16/9; background: var(--frame); border-radius: 4px; padding: 6px; display: grid; place-items: center;
+  color: var(--slate); font-size: .85rem; }
+.todo-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.todo-info { display: grid; gap: 10px; align-content: start; }
+.todo-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.todo-cat { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.todo-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 650; }
+.todo-item { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.todo-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.todo-item span { flex: 1; overflow-wrap: anywhere; }
+.todo-item.done span { color: var(--slate); text-decoration: line-through; }
+.todo-item .icon-btn, .todo-cat-head .icon-btn { width: 30px; height: 30px; }
+.todo-item .icon-btn svg, .todo-cat-head .icon-btn svg { width: 16px; height: 16px; }
+.todo-add input, .todo-newcat input, .todo-new textarea {
+  font: inherit; color: inherit; background: var(--wall); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 7px 10px; width: 100%; }
+.todo-add { margin-top: 4px; }
+.todo-newcat { display: flex; flex-wrap: wrap; gap: 8px; }
+.todo-newcat input { flex: 1 1 180px; width: auto; }
+.todo-new { display: grid; gap: 12px; margin-top: 12px; }
+.todo-new textarea { resize: vertical; }
+.todo-upload { display: grid; gap: 8px; justify-items: start; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+summary { cursor: pointer; }
+h2.inline { display: inline; }
+.busy { opacity: .6; pointer-events: none; }
+
 /* settings */
 .panel { background: var(--paper); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 16px; display: grid; gap: 12px; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }

@@ -465,14 +465,192 @@ $("prep").addEventListener("submit", (ev) => {
   xhr.send(fd);
 });
 
-// ---------------- settings ----------------
-let inSettings = false;
-$("btn-settings").addEventListener("click", () => {
-  inSettings = !inSettings;
-  $("view-main").hidden = inSettings;
-  $("view-settings").hidden = !inSettings;
-  $("settings-label").textContent = inSettings ? "Zur Galerie" : "Einstellungen";
-  if (inSettings) loadSettings();
+// ---------------- views ----------------
+let inSettings = false;  // any view other than the gallery
+let view = "main";
+function showView(v) {
+  view = view === v ? "main" : v;
+  inSettings = view !== "main";
+  for (const n of ["main", "todo", "settings"]) $("view-" + n).hidden = view !== n;
+  $("settings-label").textContent = view === "settings" ? "Zur Galerie" : "Einstellungen";
+  $("todo-label").textContent = view === "todo" ? "Zur Galerie" : "Todo-Liste";
+  if (view === "settings") loadSettings();
+  if (view === "todo") loadTodo();
+  if (view === "main") refreshAll();
+}
+$("btn-settings").addEventListener("click", () => showView("settings"));
+$("btn-todo").addEventListener("click", () => showView("todo"));
+
+// ---------------- to-do ----------------
+const todo = { data: null, poll: null };
+const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const TODO_STATUS = { ok: ["ok", "Bild aktuell"], rendering: ["warn", "Bild wird erzeugt …"],
+  error: ["bad", "Bild nicht aktualisiert"], none: ["", "Noch kein Bild"] };
+
+function todoMsg(text, bad = false) {
+  const m = $("todo-msg");
+  m.textContent = text || "";
+  m.className = "msg" + (text ? (bad ? " bad" : " ok") : "");
+  if (text && text !== "Wird übertragen …") toast(text, bad);
+}
+async function todoCall(path, opts, okText) {
+  document.querySelector("#view-todo").classList.add("busy");
+  todoMsg(opts && opts.method !== "GET" ? "Wird übertragen …" : "");
+  try {
+    const d = await api(path, opts);
+    renderTodo(d);
+    todoMsg(d.note || okText || "");
+    return d;
+  } catch (e) {
+    todoMsg(e.message, true);
+    return null;
+  } finally {
+    document.querySelector("#view-todo").classList.remove("busy");
+  }
+}
+const jsonOpts = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const todoChange = (changes, okText) =>
+  todoCall("api/todo", jsonOpts("PATCH", { changes, display: $("todo-display").checked }), okText);
+
+async function loadTodo() {
+  try { renderTodo(await api("api/todo")); } catch (e) { todoMsg(e.message, true); }
+}
+
+function renderTodo(d) {
+  todo.data = d;
+  const exists = d.exists;
+  $("todo-title-h").textContent = exists ? d.title : "Noch keine Todo-Liste";
+  const [cls, text] = TODO_STATUS[d.image_status] || ["", d.image_status];
+  const st = $("todo-status");
+  st.className = "status " + cls;
+  st.lastElementChild.textContent = text + (d.image_error ? " – " + d.image_error : "");
+  const mode = d.source === "image" ? "eigenes Bild, KI bearbeitet" : d.render_mode === "ai" ? "KI malt alles" : "Hybrid";
+  $("todo-meta").textContent = exists
+    ? `${d.open_items} offen · ${mode}${d.style ? " · Stil: " + d.style : ""}${d.ai_configured ? "" : " · keine KI eingerichtet (openai_api_key)"}`
+    : (d.ai_configured ? "Lege unten eine Liste an oder übernimm ein Bild." : "Lege unten eine Liste an. Für KI-Hintergründe und Bilder openai_api_key in der Konfiguration setzen.");
+  for (const id of ["todo-show", "todo-restyle-btn", "todo-clear"]) $(id).disabled = !exists;
+  $("todo-edit").hidden = !exists;
+  if (!exists) $("todo-restyle").hidden = true;
+  $("todo-new-wrap").open = !exists || $("todo-new-wrap").open;
+
+  const img = $("todo-img");
+  const hasImg = exists && d.image_updated_at;
+  img.hidden = !hasImg;
+  $("todo-noimg").hidden = !!hasImg;
+  if (hasImg) img.src = "api/todo/picture?t=" + encodeURIComponent(d.image_updated_at);
+
+  const wrap = $("todo-cats");
+  wrap.replaceChildren();
+  for (const c of d.categories || []) {
+    const box = document.createElement("div");
+    box.className = "todo-cat";
+    const head = document.createElement("div");
+    head.className = "todo-cat-head";
+    head.innerHTML = `<span></span><button class="icon-btn del" type="button" title="Kategorie entfernen">${ICON_X}</button>`;
+    head.firstChild.textContent = c.name;
+    head.lastChild.onclick = async () => {
+      if (await confirmDialog(`Kategorie „${c.name}“ mit allen Einträgen entfernen?`, "Entfernen"))
+        todoChange([{ action: "remove_category", category: c.name }], "Kategorie entfernt.");
+    };
+    box.append(head);
+    for (const it of c.items) {
+      const row = document.createElement("label");
+      row.className = "todo-item" + (it.done ? " done" : "");
+      row.innerHTML = `<input type="checkbox"><span></span><button class="icon-btn del" type="button" title="Eintrag entfernen">${ICON_X}</button>`;
+      row.children[0].checked = it.done;
+      row.children[1].textContent = it.text;
+      row.children[0].onchange = (e) => todoChange(
+        [{ action: e.target.checked ? "done" : "undone", category: c.name, item: it.text }],
+        e.target.checked ? `„${it.text}“ erledigt.` : `„${it.text}“ wieder offen.`);
+      row.children[2].onclick = (e) => {
+        e.preventDefault();
+        todoChange([{ action: "remove", category: c.name, item: it.text }], `„${it.text}“ entfernt.`);
+      };
+      box.append(row);
+    }
+    const add = document.createElement("form");
+    add.className = "todo-add";
+    add.innerHTML = '<input type="text" maxlength="120" placeholder="Eintrag hinzufügen …">';
+    add.onsubmit = (e) => {
+      e.preventDefault();
+      const v = add.firstChild.value.trim();
+      if (v) todoChange([{ action: "add", category: c.name, item: v }], `„${v}“ hinzugefügt.`);
+    };
+    box.append(add);
+    wrap.append(box);
+  }
+
+  clearTimeout(todo.poll);
+  if (d.image_status === "rendering" && view === "todo") todo.poll = setTimeout(loadTodo, 3000);
+}
+
+$("todo-newcat").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const cat = $("todo-newcat-name").value.trim(), item = $("todo-newcat-item").value.trim();
+  if (cat && item) todoChange([{ action: "add", category: cat, item }], `Kategorie „${cat}“ angelegt.`)
+    .then((d) => { if (d) $("todo-newcat").reset(); });
+});
+
+function parseTodoText(text) {
+  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+    const i = line.indexOf(":");
+    const name = (i >= 0 ? line.slice(0, i) : "Aufgaben").trim() || "Aufgaben";
+    const rest = i >= 0 ? line.slice(i + 1) : line;
+    const items = rest.split(",").map((t) => t.trim()).filter(Boolean).map((t) => {
+      const done = /^\*|\*$|^\[x\]/i.test(t);
+      return { text: t.replace(/^\[x\]\s*|^\*\s*|\s*\*$/gi, "").trim(), done };
+    }).filter((it) => it.text);
+    return { name, items };
+  });
+}
+
+$("todo-new").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (todo.data?.exists && !(await confirmDialog("Die bestehende Todo-Liste wird ersetzt. Fortfahren?", "Ersetzen"))) return;
+  const body = {
+    title: $("todo-new-title").value.trim() || null,
+    categories: parseTodoText($("todo-new-text").value),
+    style: $("todo-new-style").value.trim() || null,
+    render_mode: document.querySelector("input[name=nmode]:checked").value,
+    display: true,
+  };
+  const d = await todoCall("api/todo", jsonOpts("PUT", body), "Liste angelegt.");
+  if (d) { $("todo-new").reset(); $("todo-new-wrap").open = false; }
+});
+
+$("todo-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  if (todo.data?.exists && !(await confirmDialog("Die bestehende Todo-Liste wird durch das Bild ersetzt. Fortfahren?", "Ersetzen"))) return;
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("display", "true");
+  todoMsg("Die KI liest die Liste aus …");
+  const d = await todoCall("api/todo/image", { method: "POST", body: fd }, "Bild übernommen.");
+  if (d) $("todo-new-wrap").open = false;
+});
+
+$("todo-show").addEventListener("click", () => todoCall("api/todo/display", { method: "POST" }, "Wird auf dem Fernseher gezeigt."));
+$("todo-restyle-btn").addEventListener("click", () => {
+  const p = $("todo-restyle");
+  p.hidden = !p.hidden;
+  if (!p.hidden) {
+    $("todo-restyle-style").value = todo.data?.style || "";
+    const m = todo.data?.source === "image" ? "ai" : todo.data?.render_mode || "hybrid";
+    document.querySelector(`input[name=rmode][value=${m}]`).checked = true;
+  }
+});
+$("todo-restyle-go").addEventListener("click", async () => {
+  const d = await todoCall("api/todo/restyle", jsonOpts("POST", {
+    style: $("todo-restyle-style").value.trim(),
+    render_mode: document.querySelector("input[name=rmode]:checked").value, display: true,
+  }), "Neu gestaltet.");
+  if (d) $("todo-restyle").hidden = true;
+});
+$("todo-clear").addEventListener("click", async () => {
+  if (await confirmDialog("Todo-Liste samt Bild in der Galerie und auf dem Fernseher löschen?"))
+    todoCall("api/todo", { method: "DELETE" }, "Liste gelöscht.");
 });
 
 function kv(el, rows) {
