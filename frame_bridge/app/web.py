@@ -287,9 +287,12 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
 
     @r.get("/images/{image_id}/file", tags=["images"], summary="Vorbereitetes Bild (3840×2160 JPEG)",
            response_class=FileResponse)
-    async def image_file(image_id: str, b: Bridge = Depends(bridge)):
+    async def image_file(image_id: str, download: bool = False, b: Bridge = Depends(bridge)):
         rec = record_or_404(b, image_id)
-        return FileResponse(b.store.image_path(rec.id), media_type="image/jpeg")
+        if not download:
+            return FileResponse(b.store.image_path(rec.id), media_type="image/jpeg")
+        name = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in rec.title).strip() or "bild"
+        return FileResponse(b.store.image_path(rec.id), media_type="image/jpeg", filename=f"{name[:80]}.jpg")
 
     @r.get("/images/{image_id}/thumbnail", tags=["images"], summary="Vorschaubild",
            response_class=FileResponse)

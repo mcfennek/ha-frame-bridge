@@ -343,3 +343,14 @@ def test_mcp_import_with_categories(env):
                            {"name": "Garten", "items": [{"text": "Rasen"}, {"text": "Hecke"}]}]}}}).json()["result"]
     assert r["isError"] is False, r
     assert r["structuredContent"]["boxes_assigned"] == 5 and "image_boxes" not in r["structuredContent"]
+
+
+def test_gallery_download(env):
+    import asyncio
+    b = env["bridge"]
+    rec, _ = asyncio.run(b.add_image(make_jpeg(), "x.jpg", "Herbst / Laub", display=False))
+    r = env["ingress"].get(f"/api/images/{rec.id}/file?download=true")
+    assert r.status_code == 200 and r.content[:2] == b"\xff\xd8"
+    cd = r.headers["content-disposition"]
+    assert "attachment" in cd and "Herbst%20_%20Laub.jpg" in cd
+    assert "attachment" not in env["ingress"].get(f"/api/images/{rec.id}/file").headers.get("content-disposition", "")

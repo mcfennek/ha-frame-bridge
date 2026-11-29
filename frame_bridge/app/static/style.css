@@ -60,6 +60,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   border: 1px solid transparent; background: transparent; color: var(--slate); cursor: pointer; }
 .icon-btn:hover { color: var(--ink); border-color: var(--line); }
 .icon-btn.del:hover { color: var(--bad); }
+a.icon-btn { text-decoration: none; }
 .btn.small { min-height: 32px; padding: 4px 12px; font-size: .875rem; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .row.end { justify-content: flex-end; }

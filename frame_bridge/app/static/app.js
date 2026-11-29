@@ -222,6 +222,7 @@ function renderLocal() {
         img.tv_content_id ? "auf dem Fernseher geändert" : "gespeichert – gilt beim Anzeigen");
     });
     card.querySelector(".del").addEventListener("click", () => deleteLocal(img));
+    card.querySelector(".dl").href = `api/images/${img.id}/file?download=true`;
     grid.append(card);
   }
   markOnTv();
@@ -319,6 +320,7 @@ async function loadTv() {
     const tpl = $("tpl-card");
     for (const it of res.images) {
       const card = tpl.content.firstElementChild.cloneNode(true);
+      card.querySelector(".dl").remove();  // the TV only hands out previews
       card.dataset.contentId = it.content_id;
       const pic = card.querySelector("img");
       pic.src = it.thumbnail_url;

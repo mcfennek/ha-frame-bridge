@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Galerie „Gespeichert“: Knopf zum Herunterladen (3840×2160 JPEG, Dateiname aus dem Titel). Bei Bildern nur auf dem Fernseher gibt es keinen Knopf, der Fernseher liefert dort nur Vorschaubilder.
+
 ## 0.8.0
 
 - **Eigenes Listenbild ohne KI abhaken.** Beim Übernehmen eines Bildes findet das Add-on die Kästchen selbst (Bildanalyse, keine KI) und malt beim Abhaken einen Haken hinein. Das Original bleibt gespeichert, „wieder offen“ entfernt den Haken.
