@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- KI-Fehler werden in der Weboberfläche mit Text angezeigt statt nur „Fehler 502“, häufige OpenAI-Fehler (kein Guthaben, ungültiger Schlüssel, Verifizierung, unbekanntes Modell) auf Deutsch erklärt.
+
 ## 0.7.0
 
 - **Todo-Liste auf dem Frame.** Eine Liste mit Kategorien und Einträgen (offen/erledigt) wird als Bild angezeigt und bei jeder Änderung aktualisiert.

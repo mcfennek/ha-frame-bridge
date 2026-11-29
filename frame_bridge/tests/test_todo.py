@@ -223,3 +223,18 @@ def test_helpers():
     assert cats == [{"name": "A", "items": [{"text": "x", "done": False}, {"text": "y", "done": True}]}]
     p = edit_prompt({"title": "T", "categories": cats}, ['Add "z"'])
     assert '- Add "z"' in p and "[x] y" in p
+
+
+def test_ai_error_reaches_the_ui_as_text(env):
+    class Broke(FakeAI):
+        async def read_list(self, image):
+            raise AIError("Kein OpenAI-Guthaben: aufladen")
+    b, e, h = setup(env, Broke())
+    r = env["ingress"].post("/api/todo/image", files={"file": ("z.png", png(), "image/png")})
+    assert r.status_code == 424 and "Guthaben" in r.json()["detail"]
+
+
+def test_friendly_openai_errors():
+    from app.ai import _friendly
+    assert "Guthaben" in _friendly(429, "You have no credits remaining. Add credits")
+    assert "ungültig" in _friendly(401, "Incorrect API key provided")

@@ -73,6 +73,25 @@ READ_PROMPT = (
 )
 
 
+def _friendly(status: int, msg: str) -> str:
+    low = msg.lower()
+    if status == 429 and ("credit" in low or "quota" in low or "billing" in low):
+        return ("Kein OpenAI-Guthaben: auf platform.openai.com unter Settings → Billing Guthaben aufladen "
+                "(bzw. das API-Guthaben des ChatGPT-Abos aktivieren).")
+    if status == 429:
+        return "OpenAI meldet zu viele Anfragen – bitte in einer Minute erneut versuchen."
+    if status == 401:
+        return "Der OpenAI-API-Schlüssel ist ungültig (Option openai_api_key prüfen)."
+    if status == 403 and "verif" in low:
+        return ("Für dieses Bildmodell muss die OpenAI-Organisation verifiziert sein: platform.openai.com → "
+                "Settings → Organization → General.")
+    if status == 404 and "model" in low:
+        return f"Das eingestellte KI-Modell gibt es nicht oder es ist nicht freigeschaltet: {msg[:200]}"
+    if "safety" in low or "moderation" in low:
+        return "Die KI hat das Bild aus Sicherheitsgründen abgelehnt – anderen Gestaltungswunsch versuchen."
+    return f"KI-Anfrage abgelehnt ({status}): {msg[:300]}"
+
+
 def _png(image: bytes, max_side: int = 2048) -> bytes:
     """The API wants PNG/JPEG/WebP of limited size; normalise once."""
     img = Image.open(io.BytesIO(image)).convert("RGB")
@@ -114,7 +133,7 @@ class OpenAIImageAI:
                         except ValueError:
                             msg = text
                         _LOGGER.warning("OpenAI %s -> %s: %s", path, r.status, msg[:500])
-                        raise AIError(f"KI-Anfrage abgelehnt ({r.status}): {msg[:300]}")
+                        raise AIError(_friendly(r.status, msg))
                     return json.loads(text)
         except AIError:
             raise

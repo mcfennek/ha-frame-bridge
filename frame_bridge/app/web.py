@@ -393,7 +393,8 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
         except (TodoError, ImageError) as exc:
             raise HTTPException(422, str(exc)) from None
         except AIError as exc:
-            raise HTTPException(502, str(exc)) from None
+            # 424, not 5xx: Home Assistant's ingress proxy replaces 5xx bodies, and the message matters here
+            raise HTTPException(424, str(exc)) from None
         except FrameError as exc:
             raise _frame_http(exc) from None
 
