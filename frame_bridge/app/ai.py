@@ -167,6 +167,7 @@ class OpenAIImageAI:
         data_url = "data:image/png;base64," + base64.b64encode(_png(image, 1600)).decode()
         res = await self._post("/responses", json_body={
             "model": self.text_model,
+            "store": False,  # no stored response object at OpenAI; nothing here needs it later
             "input": [{"role": "user", "content": [
                 {"type": "input_text", "text": READ_PROMPT},
                 {"type": "input_image", "image_url": data_url},

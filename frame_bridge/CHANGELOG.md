@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Datenschutz: Beim Auslesen eines Listenbildes wird `store: false` gesendet, OpenAI legt kein abrufbares Antwortobjekt an. (Missbrauchsprotokolle bis 30 Tage bleiben, Training ist bei API-Daten standardmäßig aus.)
+
 ## 0.7.1
 
 - KI-Fehler werden in der Weboberfläche mit Text angezeigt statt nur „Fehler 502“, häufige OpenAI-Fehler (kein Guthaben, ungültiger Schlüssel, Verifizierung, unbekanntes Modell) auf Deutsch erklärt.

@@ -70,6 +70,8 @@ Eine Liste mit Kategorien und Einträgen wird als Bild auf dem Frame angezeigt. 
 
 Die KI ist optional: Ohne `openai_api_key` gibt es die Liste im Hybrid-Modus mit einem schlichten Papier-Hintergrund. Der Schlüssel stammt von platform.openai.com und braucht Guthaben – ein ChatGPT-Abo enthält keine API-Nutzung.
 
+Datenschutz: Was an OpenAI geht (Listentexte, Gestaltungswünsche, hochgeladene Listenbilder), wird laut OpenAI nicht zum Training verwendet, solange in den Data Controls der API-Organisation das Teilen deaktiviert ist (Standard). OpenAI speichert API-Anfragen aber bis zu 30 Tage zur Missbrauchskontrolle. Keine vertraulichen oder fremden personenbezogenen Daten in die Liste schreiben.
+
 Beispiel (REST):
 
 ```bash

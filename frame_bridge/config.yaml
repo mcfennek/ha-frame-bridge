@@ -1,5 +1,5 @@
 name: The Frame Bridge (Test)
-version: "0.7.1"
+version: "0.7.2"
 slug: frame_bridge
 description: Bildergalerie, Upload und REST-API für Samsung The Frame
 url: https://github.com/mcfennek/ha-frame-bridge
