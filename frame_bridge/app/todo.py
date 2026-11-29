@@ -455,8 +455,17 @@ class TodoBoard:
         else:
             raise TodoError("Im Bild wurden keine Kästchen gefunden. Zum Auslesen der Einträge die Liste im Chat "
                             "mitgeben oder openai_api_key setzen.")
-        todo_boxes.assign(cats, boxes)
         async with self._mutate:
+            # a new version of the same list keeps what was already done (same entry in the same section)
+            old = {(_key(c["name"]), _key(it["text"])) for c in self.state["categories"] for it in c["items"]
+                   if it["done"]} if self.state["exists"] else set()
+            kept = 0
+            for c in cats:
+                for it in c["items"]:
+                    if not it["done"] and (_key(c["name"]), _key(it["text"])) in old:
+                        it["done"] = True
+                        kept += 1
+            todo_boxes.assign(cats, boxes)
             self.canvas_file.write_bytes(png)
             s = self.state
             s["categories"] = cats
@@ -466,10 +475,11 @@ class TodoBoard:
             s["boxes"], s["box_done"], s["canvas_size"] = boxes, [], list(img.size)
             self._touch()
             self._queue(display=display)  # no change: the picture is shown as handed in
-        _LOGGER.info("Todo: Listenbild übernommen, %d Kästchen erkannt, %d Einträge zugeordnet", len(boxes),
-                     sum(1 for c in cats for it in c["items"] if it.get("box") is not None))
+        _LOGGER.info("Todo: Listenbild übernommen, %d Kästchen erkannt, %d Einträge zugeordnet, %d Haken übernommen",
+                     len(boxes), sum(1 for c in cats for it in c["items"] if it.get("box") is not None), kept)
         out = await self._wait()
         out["boxes_found"] = len(boxes)
+        out["done_kept_from_previous_list"] = kept
         out["boxes_assigned"] = sum(1 for c in cats for it in c["items"] if it.get("box") is not None)
         return out
 

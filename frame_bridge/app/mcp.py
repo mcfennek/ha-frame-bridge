@@ -27,7 +27,11 @@ INSTRUCTIONS = (
     "(display=true). passepartout=true bedeutet 'mit Rahmen' im Standardstil des Nutzers, false 'ohne'; "
     "lass es weg, wenn der Nutzer nichts dazu sagt. Für die Todo-Liste auf dem Frame: neue Liste mit set_todo_list, "
     "Änderungen (hinzufügen, abhaken, entfernen) gesammelt in EINEM update_todo_list-Aufruf, ein Foto einer Liste "
-    "mit import_todo_image. Antworte kurz und sag, was auf dem Fernseher passiert ist."
+    "mit import_todo_image. Ist die Liste ein eigenes Bild (get_todo_list: source='image'), geht Abhaken mit "
+    "update_todo_list (done/undone). Soll sich am Bild etwas ändern (neuer Eintrag, Überschrift, Layout), lies zuerst "
+    "get_todo_list, erzeuge dann im Chat eine neue Version des Bildes im selben Stil mit ALLEN Kästchen leer "
+    "(keine Haken, nichts durchgestrichen) und übergib sie mit import_todo_image samt categories inkl. done-Status; "
+    "die Haken setzt das Add-on selbst. Antworte kurz und sag, was auf dem Fernseher passiert ist."
 )
 
 _FILE = {
@@ -138,7 +142,9 @@ TOOLS = [
           "Lies die Liste im Bild selbst und gib sie als categories mit: Kategorien (Karten/Abschnitte) in "
           "Leserichtung – Zeilen von oben nach unten, darin von links nach rechts – und die Einträge jeder Kategorie "
           "von oben nach unten, genau wie im Bild. Das Add-on findet die Kästchen selbst und setzt die Haken beim "
-          "Abhaken selbst (update_todo_list mit done), ohne das Bild neu zu malen.",
+          "Abhaken selbst (update_todo_list mit done), ohne das Bild neu zu malen. Auch für eine neue Version des "
+          "Listenbildes (neuer Eintrag, Überschrift, Layout): alle Kästchen leer zeichnen, done-Status in categories "
+          "mitgeben; was in der bisherigen Liste erledigt war, bleibt erledigt.",
           {"image": _FILE, "image_url": {"type": "string", "description": "Öffentliche https-Adresse (statt image)"},
            "categories": _CATEGORIES, "title": {"type": "string"}, "display": _display(True)},
           meta={"openai/fileParams": ["image"]}),

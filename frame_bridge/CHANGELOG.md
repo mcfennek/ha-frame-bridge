@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4
+
+- Neue Version eines Listenbildes (neuer Eintrag, andere Überschrift, anderes Layout): Erledigte Einträge der bisherigen Liste bleiben erledigt, wenn sie in derselben Kategorie gleich heißen; die Haken malt das Add-on ins neue Bild.
+- ChatGPT bekommt eine Anleitung dafür: Bild im Chat neu erzeugen, alle Kästchen leer, mit `import_todo_image` übergeben.
+
 ## 0.8.3
 
 - Behoben: Bei einem Listenbild, in dem schon Einträge abgehakt waren, landeten Haken im falschen Kästchen. Kästchen werden jetzt der Karte zugeordnet, in der sie liegen (erkannte Rahmen), und Einträge Karte für Karte; bereits abgehakte Einträge und ganz erledigte Karten verschieben nichts mehr.

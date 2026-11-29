@@ -73,6 +73,7 @@ Beispiele für die Todo-Liste:
 - *„Butter ist gekauft, und setz Aufschnitt auf die Einkaufsliste.“*
 - *„Hier ist meine Liste“* + Foto → `import_todo_image`
 - *„Gestalte die Todo-Liste weihnachtlich.“*
+- Eigenes Listenbild ändern: *„Füg bei Emma ‚Zimmer saugen‘ hinzu“* oder *„Ändere die Überschrift auf ‚Adventswochenende‘“* – ChatGPT erzeugt eine neue Version des Bildes (alle Kästchen leer) und übergibt sie; erledigte Einträge bleiben erledigt, die Haken setzt das Add-on. Nach einem Add-on-Update in den Plugin-Einstellungen „Tools aktualisieren“ und einen **neuen Chat** beginnen.
 
 „Mit Rahmen“ verwendet die Option `ai_matte` (Standard **Modern schmal, Warm**, `modernthin_warm`).
 

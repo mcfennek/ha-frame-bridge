@@ -371,3 +371,22 @@ def test_items_already_ticked_in_the_picture_are_skipped():
     box_of = {it["text"]: it.get("box") for c in cats for it in c["items"]}
     assert box_of == {"Brot": None, "Butter": None, "Milch": 0, "Rasen": 1, "Hecke": 2, "Fenster": None}
     assert boxes[0][0] < boxes[1][0]
+
+
+def test_new_version_of_picture_keeps_done_entries(env):
+    import json
+    b, e, h = setup(env, FakeAI(configured=False))
+    cats = [{"name": "Einkaufen", "items": ["Brot", "Butter", "Milch"]}, {"name": "Garten", "items": ["Rasen", "Hecke"]}]
+    e.post("/api/todo/image", headers=h, files={"file": ("l.png", list_picture(), "image/png")},
+           data={"categories": json.dumps(cats)})
+    e.patch("/api/todo", headers=h, json={"changes": [{"action": "done", "item": "Hecke"}]})
+    # new picture from the chat: one more entry, all boxes empty, done states not passed
+    pic = list_picture((("Einkaufen", ["Brot", "Butter", "Milch", "Käse"]), ("Garten", ["Rasen", "Hecke"])))
+    cats2 = [{"name": "Einkaufen", "items": ["Brot", "Butter", "Milch", "Käse"]}, {"name": "Garten", "items": ["Rasen", "Hecke"]}]
+    v = e.post("/api/todo/image", headers=h, files={"file": ("l2.png", pic, "image/png")},
+               data={"categories": json.dumps(cats2), "title": "Neu"}).json()
+    assert v["boxes_found"] == 6 and v["done_kept_from_previous_list"] == 1 and v["title"] == "Neu"
+    st = b.todo.state
+    hecke = st["categories"][1]["items"][1]
+    assert hecke["done"] and green_at(b, st["boxes"][hecke["box"]])
+    assert not green_at(b, st["boxes"][st["categories"][0]["items"][3]["box"]])
