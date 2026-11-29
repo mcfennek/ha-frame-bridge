@@ -447,6 +447,8 @@ class TodoBoard:
             s["boxes"], s["box_done"], s["canvas_size"] = boxes, [], list(img.size)
             self._touch()
             self._queue(display=display)  # no change: the picture is shown as handed in
+        _LOGGER.info("Todo: Listenbild übernommen, %d Kästchen erkannt, %d Einträge zugeordnet", len(boxes),
+                     sum(1 for c in cats for it in c["items"] if it.get("box") is not None))
         out = await self._wait()
         out["boxes_found"] = len(boxes)
         out["boxes_assigned"] = sum(1 for c in cats for it in c["items"] if it.get("box") is not None)

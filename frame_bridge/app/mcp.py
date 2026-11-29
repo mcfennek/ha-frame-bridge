@@ -311,6 +311,7 @@ async def handle_message(bridge: Bridge, msg: Any) -> dict | None:
     if method == "ping":
         return _result(req_id, {})
     if method == "tools/list":
+        _LOGGER.info("MCP: Werkzeugliste abgerufen (%d Werkzeuge)", len(TOOLS))
         return _result(req_id, {"tools": TOOLS})
     if method == "tools/call":
         name, args = params.get("name"), params.get("arguments") or {}
@@ -318,12 +319,14 @@ async def handle_message(bridge: Bridge, msg: Any) -> dict | None:
             return _error(req_id, -32602, f"Unknown tool: {name}")
         if not isinstance(args, dict):
             return _error(req_id, -32602, "arguments must be an object")
+        _LOGGER.info("MCP-Werkzeug %s (%s)", name, ", ".join(sorted(args)) or "ohne Argumente")
         try:
             data = await call_tool(bridge, name, args)
             return _result(req_id, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
                                     "structuredContent": data, "isError": False})
         except (ToolError, FrameError, FetchError, ImageError, InvalidImageId, TodoError, AIError) as exc:
             msg_text = str(exc) or type(exc).__name__
+            _LOGGER.warning("MCP-Werkzeug %s abgelehnt: %s", name, msg_text)
         except Exception as exc:  # noqa: BLE001 - never leak a stack trace to the assistant
             _LOGGER.exception("tool %s failed", name)
             msg_text = f"Interner Fehler: {type(exc).__name__}"

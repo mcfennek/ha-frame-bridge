@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- Protokoll: Aufrufe der MCP-Werkzeuge (Name, Argumente ohne Inhalte), abgelehnte Aufrufe mit Grund und das Abrufen der Werkzeugliste werden mitgeschrieben – hilft, wenn ChatGPT nicht das erwartete Werkzeug nimmt.
+
 ## 0.8.1
 
 - Galerie „Gespeichert“: Knopf zum Herunterladen (3840×2160 JPEG, Dateiname aus dem Titel). Bei Bildern nur auf dem Fernseher gibt es keinen Knopf, der Fernseher liefert dort nur Vorschaubilder.
