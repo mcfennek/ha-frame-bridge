@@ -9,11 +9,13 @@ import logging
 from typing import Any
 
 from . import __version__
+from .ai import AIError
 from .fetch import FetchError
 from .frame import FrameError, valid_matte
 from .imaging import FIT_MODES, ImageError
 from .service import Bridge
 from .storage import InvalidImageId
+from .todo import MODES, TodoError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,7 +25,9 @@ SECURITY = [{"type": "oauth2", "scopes": ["frame"]}]
 INSTRUCTIONS = (
     "Steuert einen Samsung The Frame im Art Mode. Ein Bild aus dem Gespräch zeigst du mit import_image "
     "(display=true). passepartout=true bedeutet 'mit Rahmen' im Standardstil des Nutzers, false 'ohne'; "
-    "lass es weg, wenn der Nutzer nichts dazu sagt. Antworte kurz und sag, was auf dem Fernseher passiert ist."
+    "lass es weg, wenn der Nutzer nichts dazu sagt. Für die Todo-Liste auf dem Frame: neue Liste mit set_todo_list, "
+    "Änderungen (hinzufügen, abhaken, entfernen) gesammelt in EINEM update_todo_list-Aufruf, ein Foto einer Liste "
+    "mit import_todo_image. Antworte kurz und sag, was auf dem Fernseher passiert ist."
 )
 
 _FILE = {
@@ -38,6 +42,38 @@ _FILE = {
 _IMAGE_ID = {"type": "string", "description": "ID eines gespeicherten Bildes aus list_images"}
 _PASSEPARTOUT = {"type": "boolean", "description": "true: mit Rahmen (Standard-Passepartout des Nutzers), false: ohne"}
 _MATTE = {"type": "string", "description": "Nur für einen bestimmten Stil: <stil>_<farbe>, z. B. 'modern_polar' (siehe list_mattes)"}
+
+
+_CATEGORIES = {
+    "type": "array", "description": "Kategorien in Anzeigereihenfolge",
+    "items": {"type": "object", "additionalProperties": False, "required": ["name", "items"], "properties": {
+        "name": {"type": "string", "description": "z. B. Einkaufen"},
+        "items": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["text"],
+                  "properties": {"text": {"type": "string"},
+                                 "done": {"type": "boolean", "description": "bereits erledigt (Standard false)"}}}},
+    }},
+}
+_CHANGES = {
+    "type": "array", "description": "Alle Änderungen dieses Wunsches auf einmal",
+    "items": {"type": "object", "additionalProperties": False, "required": ["action"], "properties": {
+        "action": {"type": "string", "enum": ["add", "done", "undone", "remove", "remove_category",
+                                              "rename_category", "clear_done"],
+                   "description": "add: Eintrag hinzufügen (legt die Kategorie bei Bedarf an), done: abhaken, "
+                                  "undone: wieder offen, remove: Eintrag löschen, remove_category, rename_category "
+                                  "(mit new_name), clear_done: erledigte Einträge entfernen"},
+        "category": {"type": "string", "description": "Kategorie; bei done/undone/remove optional"},
+        "item": {"type": "string", "description": "Text des Eintrags"},
+        "new_name": {"type": "string", "description": "Nur für rename_category"},
+    }},
+}
+_STYLE = {"type": "string", "description": "Gestaltungswunsch für die KI, z. B. 'Kreidetafel in einer Bäckerei'"}
+_RENDER = {"type": "string", "enum": list(MODES),
+           "description": "hybrid: KI malt Hintergrund, Text exakt vom Add-on (Standard); ai: KI malt alles"}
+
+
+def _display(default: bool) -> dict:
+    return {"type": "boolean", "description": f"Liste sofort auf dem Frame zeigen (Standard {str(default).lower()}); "
+                                              "läuft die Liste schon, wird sie immer aufgefrischt"}
 
 
 def _tool(name, title, description, props=None, required=None, read_only=False, meta=None):
@@ -86,7 +122,33 @@ TOOLS = [
           {"image_id": _IMAGE_ID, "passepartout": _PASSEPARTOUT, "matte": _MATTE}, ["image_id"]),
     _tool("set_art_mode", "Art Mode schalten", "Art Mode ein- oder ausschalten.",
           {"on": {"type": "boolean"}}, ["on"]),
+    _tool("get_todo_list", "Todo-Liste lesen",
+          "Aktuelle Todo-Liste des Frames mit Kategorien, Einträgen (done) und Bildstatus.", read_only=True),
+    _tool("set_todo_list", "Todo-Liste neu anlegen",
+          "Ersetzt die ganze Todo-Liste (alte Liste wird verworfen) und erzeugt ein neues Bild dafür.",
+          {"title": {"type": "string", "description": "Überschrift, z. B. 'Wochenende'"},
+           "categories": _CATEGORIES, "style": _STYLE, "render_mode": _RENDER, "display": _display(True)},
+          ["categories"]),
+    _tool("update_todo_list", "Todo-Liste ändern",
+          "Einträge hinzufügen, abhaken, wieder öffnen oder entfernen. Das Bild auf dem Frame wird angepasst; "
+          "die vorige Version wird auf dem Fernseher gelöscht.",
+          {"changes": _CHANGES, "display": _display(False)}, ["changes"]),
+    _tool("import_todo_image", "Bild als Todo-Liste übernehmen",
+          "Ein Bild einer Liste (Foto, Zettel, Grafik) wird ausgelesen, so wie es ist angezeigt und bei späteren "
+          "Änderungen von der KI weiterbearbeitet.",
+          {"image": _FILE, "image_url": {"type": "string", "description": "Öffentliche https-Adresse (statt image)"},
+           "title": {"type": "string"}, "display": _display(True)},
+          meta={"openai/fileParams": ["image"]}),
+    _tool("restyle_todo_list", "Todo-Liste neu gestalten",
+          "Gleicher Inhalt, neues Aussehen: neuer KI-Hintergrund bzw. komplett neues KI-Bild.",
+          {"style": _STYLE, "render_mode": _RENDER, "display": _display(True)}),
+    _tool("show_todo_list", "Todo-Liste anzeigen", "Zeigt die Todo-Liste im Art Mode."),
+    _tool("clear_todo_list", "Todo-Liste löschen",
+          "Löscht die Todo-Liste samt ihrem Bild in der Galerie und auf dem Fernseher. Nur auf ausdrücklichen Wunsch."),
 ]
+for _t in TOOLS:
+    if _t["name"] == "clear_todo_list":
+        _t["annotations"]["destructiveHint"] = True
 TOOL_NAMES = {t["name"] for t in TOOLS}
 
 
@@ -178,10 +240,38 @@ async def call_tool(bridge: Bridge, name: str, args: dict) -> dict:
             out["note"] = (f"Der Fernseher ändert Passepartouts nicht nachträglich; es wurde eine neue Kopie "
                            f"hochgeladen. Die alte Kopie {replaced} liegt noch auf dem Fernseher.")
         return out
+    if name.endswith("todo_list") or name == "import_todo_image":
+        return await _todo_tool(bridge, name, args)
     if name == "set_art_mode":
         on = bool(args.get("on"))
         await bridge.frame.set_artmode(on)
         return {"art_mode": on}
+    raise ToolError(f"Unbekanntes Werkzeug {name}.")
+
+
+async def _todo_tool(bridge: Bridge, name: str, args: dict) -> dict:
+    board = bridge.todo
+    if name == "get_todo_list":
+        return board.view()
+    if name == "set_todo_list":
+        return await board.set_list(args.get("categories"), args.get("title"), args.get("style"),
+                                    args.get("render_mode"), bool(args.get("display", True)))
+    if name == "update_todo_list":
+        return await board.update(args.get("changes"), bool(args.get("display", False)))
+    if name == "import_todo_image":
+        ref = args.get("image")
+        link = ref.get("download_url") if isinstance(ref, dict) else None
+        link = link or args.get("image_url")
+        if not link:
+            raise ToolError("Kein Bild übergeben (image oder image_url).")
+        data, _ = await bridge.fetch(str(link), bridge.settings.max_upload_bytes)
+        return await board.import_image(data, args.get("title"), bool(args.get("display", True)))
+    if name == "restyle_todo_list":
+        return await board.restyle(args.get("style"), args.get("render_mode"), bool(args.get("display", True)))
+    if name == "show_todo_list":
+        return await board.show()
+    if name == "clear_todo_list":
+        return await board.clear()
     raise ToolError(f"Unbekanntes Werkzeug {name}.")
 
 
@@ -224,7 +314,7 @@ async def handle_message(bridge: Bridge, msg: Any) -> dict | None:
             data = await call_tool(bridge, name, args)
             return _result(req_id, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
                                     "structuredContent": data, "isError": False})
-        except (ToolError, FrameError, FetchError, ImageError, InvalidImageId) as exc:
+        except (ToolError, FrameError, FetchError, ImageError, InvalidImageId, TodoError, AIError) as exc:
             msg_text = str(exc) or type(exc).__name__
         except Exception as exc:  # noqa: BLE001 - never leak a stack trace to the assistant
             _LOGGER.exception("tool %s failed", name)

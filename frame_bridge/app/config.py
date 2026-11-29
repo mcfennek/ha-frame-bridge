@@ -23,6 +23,14 @@ class Settings:
     log_level: str = "info"
     public_url: str = ""
     ai_matte: str = "modernthin_warm"  # "with matte" for AI assistants
+    # to-do picture
+    openai_api_key: str = ""
+    ai_image_model: str = "gpt-image-2.5-sunburst"
+    ai_text_model: str = "gpt-5.6-sol"
+    ai_image_size: str = "2048x1152"
+    ai_image_quality: str = "medium"
+    todo_render_mode: str = "hybrid"  # hybrid: AI background + text by the add-on; ai: the AI draws everything
+    todo_style: str = ""
     data_dir: Path = field(default_factory=lambda: DATA_DIR)
 
     @property
@@ -36,6 +44,10 @@ class Settings:
     @property
     def tv_thumbs_dir(self) -> Path:
         return self.data_dir / "tv_thumbs"
+
+    @property
+    def todo_dir(self) -> Path:
+        return self.data_dir / "todo"
 
     @property
     def db_path(self) -> Path:
@@ -54,7 +66,7 @@ class Settings:
         return self.max_upload_mb * 1024 * 1024
 
     def ensure_dirs(self) -> None:
-        for d in (self.data_dir, self.images_dir, self.thumbs_dir, self.tv_thumbs_dir):
+        for d in (self.data_dir, self.images_dir, self.thumbs_dir, self.tv_thumbs_dir, self.todo_dir):
             d.mkdir(parents=True, exist_ok=True)
 
     def api_token(self) -> str:
@@ -82,5 +94,9 @@ def load_settings(data_dir: Path | None = None) -> Settings:
     settings = Settings(**known, data_dir=base)
     settings.tv_host = (settings.tv_host or "").strip()
     settings.media_player_entity = (settings.media_player_entity or "").strip()
+    settings.openai_api_key = (settings.openai_api_key or "").strip()
+    settings.todo_style = (settings.todo_style or "").strip()
+    if settings.todo_render_mode not in ("hybrid", "ai"):
+        settings.todo_render_mode = "hybrid"
     settings.ensure_dirs()
     return settings

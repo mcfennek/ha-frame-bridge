@@ -31,6 +31,11 @@ Der Fernseher muss dabei eingeschaltet oder im Art Mode sein und im selben Netz 
 | `log_level` | `debug`, `info`, `warning`, `error` |
 | `public_url` | öffentliche https-Adresse der API, z. B. `https://frame.fenner.berlin` (für das ChatGPT-Schema) |
 | `ai_matte` | Passepartout, wenn ChatGPT „mit Passepartout“ wählt (Standard `modernthin_warm`) |
+| `openai_api_key` | OpenAI-API-Schlüssel für Todo-Bilder (optional, siehe unten) |
+| `todo_render_mode` | `hybrid` (Standard) oder `ai` |
+| `todo_style` | Standard-Gestaltungswunsch für Todo-Bilder |
+| `ai_image_model`, `ai_text_model` | OpenAI-Modelle für Bilder bzw. zum Auslesen eines Listenfotos |
+| `ai_image_size`, `ai_image_quality` | Größe (16:9 empfohlen) und Qualität der KI-Bilder |
 
 ## Daten und Sicherung
 
@@ -52,6 +57,29 @@ Das Original bleibt immer in voller Auflösung gespeichert. Die vorherige Kopie 
 Für ChatGPT bedeutet „mit Passepartout“ das Passepartout aus der Option `ai_matte` (Standard `modernthin_warm`, Modern schmal, Warm).
 
 Bilder, die nur auf dem Fernseher liegen und volle 4K-Auflösung haben, können kein Passepartout bekommen – dafür das Bild über das Add-on hochladen.
+
+## Todo-Liste
+
+Eine Liste mit Kategorien und Einträgen wird als Bild auf dem Frame angezeigt. Pflegen lässt sie sich über ChatGPT/Claude (MCP) oder die REST-API.
+
+- **Ein Bild, ein Name:** In der Galerie heißt es immer „Todo-Liste“. Nach jeder Änderung kommt die neue Version auf den Fernseher und die vorige wird dort gelöscht.
+- **Hybrid (Standard):** Die KI malt nur einmal einen Hintergrund passend zum Stil, die Liste schreibt das Add-on darauf. Abhaken und Hinzufügen gehen sofort und kosten nichts.
+- **KI-Modus (`ai`):** Die KI malt das ganze Bild; jede Änderung ist eine Bearbeitung des vorigen Bildes (ca. 20–60 s, kostet API-Guthaben, Schrift kann abweichen).
+- **Bild als Liste:** Ein Foto oder eine Grafik einer Liste wird ausgelesen, unverändert angezeigt und danach von der KI weiterbearbeitet.
+- **Anzeigen:** Neue Listen erscheinen sofort, Änderungen standardmäßig im Hintergrund (`display` pro Aufruf). Läuft die Liste gerade, wird sie immer aufgefrischt.
+
+Die KI ist optional: Ohne `openai_api_key` gibt es die Liste im Hybrid-Modus mit einem schlichten Papier-Hintergrund. Der Schlüssel stammt von platform.openai.com und braucht Guthaben – ein ChatGPT-Abo enthält keine API-Nutzung.
+
+Beispiel (REST):
+
+```bash
+curl -X PATCH https://frame.fenner.berlin/api/todo -H "Authorization: Bearer <Token>" \
+  -H "Content-Type: application/json" \
+  -d '{"changes":[{"action":"done","category":"Einkaufen","item":"Butter"},
+                  {"action":"add","category":"Einkaufen","item":"Aufschnitt"}]}'
+```
+
+Aktionen: `add`, `done`, `undone`, `remove`, `remove_category`, `rename_category` (mit `new_name`), `clear_done`.
 
 ## Externe REST-API
 

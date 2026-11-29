@@ -3,7 +3,7 @@
   "info": {
     "title": "The Frame Bridge API",
     "description": "REST-API für The Frame Bridge. Alle Endpunkte unter /api erfordern `Authorization: Bearer <Token>`. Das Token steht in der Weboberfläche unter Einstellungen. Unter /mcp gibt es einen MCP-Server mit OAuth-Anmeldung für ChatGPT und Claude.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/health": {
@@ -749,6 +749,343 @@
           }
         }
       }
+    },
+    "/api/todo": {
+      "get": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Todo-Liste mit Bildstatus",
+        "operationId": "todo_get_api_todo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Get Api Todo Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Todo-Liste neu anlegen (ersetzt die bisherige)",
+        "operationId": "todo_set_api_todo_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoSetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Set Api Todo Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Todo-Liste samt Bild (Galerie und Fernseher) löschen",
+        "operationId": "todo_clear_api_todo_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Clear Api Todo Delete"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Einträge hinzufügen, abhaken, entfernen (alle Änderungen auf einmal)",
+        "operationId": "todo_update_api_todo_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Update Api Todo Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/todo/image": {
+      "post": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Bild einer Liste hochladen: wird ausgelesen und angezeigt",
+        "operationId": "todo_image_api_todo_image_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_todo_image_api_todo_image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Image Api Todo Image Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/todo/image/import": {
+      "post": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Bild einer Liste per Download-Link übernehmen",
+        "operationId": "todo_image_import_api_todo_image_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Image Import Api Todo Image Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/todo/restyle": {
+      "post": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Neues Aussehen (neuer KI-Hintergrund bzw. neues KI-Bild)",
+        "operationId": "todo_restyle_api_todo_restyle_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoRestyleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Restyle Api Todo Restyle Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/todo/display": {
+      "post": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Todo-Liste auf dem Frame anzeigen",
+        "operationId": "todo_display_api_todo_display_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Todo Display Api Todo Display Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/todo/picture": {
+      "get": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Aktuelles Todo-Bild (3840×2160 JPEG)",
+        "operationId": "todo_picture_api_todo_picture_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -765,6 +1102,37 @@
           "on"
         ],
         "title": "ArtModeBody"
+      },
+      "Body_todo_image_api_todo_image_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_todo_image_api_todo_image_post"
       },
       "Body_upload_image_api_images_post": {
         "properties": {
@@ -1421,6 +1789,266 @@
         ],
         "title": "RemoteImages"
       },
+      "TodoCategoryIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "examples": [
+              "Einkaufen"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TodoItemIn"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TodoCategoryIn"
+      },
+      "TodoChange": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "add, done, undone, remove, remove_category, rename_category, clear_done"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "new_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "TodoChange"
+      },
+      "TodoImportBody": {
+        "properties": {
+          "openaiFileIdRefs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FileRef"
+                },
+                "type": "array",
+                "maxItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openaifileidrefs"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "TodoImportBody"
+      },
+      "TodoItemIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Text"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TodoItemIn"
+      },
+      "TodoRestyleBody": {
+        "properties": {
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "render_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render Mode"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "TodoRestyleBody"
+      },
+      "TodoSetBody": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "examples": [
+              "Wochenende"
+            ]
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/TodoCategoryIn"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style",
+            "description": "Gestaltungswunsch für die KI"
+          },
+          "render_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render Mode",
+            "description": "hybrid (Standard) oder ai"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "description": "Sofort auf dem Frame zeigen",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories"
+        ],
+        "title": "TodoSetBody"
+      },
+      "TodoUpdateBody": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TodoChange"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Changes"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "description": "Sofort zeigen; läuft die Liste schon, wird sie immer aufgefrischt",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "TodoUpdateBody"
+      },
       "UploadResult": {
         "properties": {
           "id": {
@@ -1567,11 +2195,5 @@
         "scheme": "bearer"
       }
     }
-  },
-  "servers": [
-    {
-      "url": "http://homeassistant.local:8787",
-      "description": "Beispiel: Home Assistant mit gemapptem API-Port"
-    }
-  ]
+  }
 }

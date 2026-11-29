@@ -201,7 +201,9 @@ def test_initialize_and_tools_list(env):
     assert note.status_code == 202
     tools = {t["name"]: t for t in rpc(env, tok["access_token"], "tools/list").json()["result"]["tools"]}
     assert set(tools) == {"get_frame_status", "list_images", "list_tv_images", "list_mattes", "import_image",
-                          "show_image", "show_random_image", "set_image_matte", "set_art_mode"}
+                          "show_image", "show_random_image", "set_image_matte", "set_art_mode",
+                          "get_todo_list", "set_todo_list", "update_todo_list", "import_todo_image",
+                          "restyle_todo_list", "show_todo_list", "clear_todo_list"}
     assert not any("delete" in n for n in tools)
     assert tools["import_image"]["_meta"]["openai/fileParams"] == ["image"]
     assert tools["list_images"]["annotations"]["readOnlyHint"] is True

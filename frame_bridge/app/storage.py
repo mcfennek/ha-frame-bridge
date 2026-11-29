@@ -110,6 +110,23 @@ class ImageStore:
             self._db.commit()
         return record
 
+    def upsert(self, record: ImageRecord) -> ImageRecord:
+        """Adds a picture or replaces the file data of one with a fixed id (the to-do picture).
+        Matte and copies on the TV are kept; the caller decides what happens to them."""
+        validate_id(record.id)
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO images VALUES (:id,:title,:created_at,:width,:height,:source_width,"
+                ":source_height,:fit_mode,:original_name,:size_bytes,:tv_content_id,:matte,:tv_variant) "
+                "ON CONFLICT(id) DO UPDATE SET title=excluded.title, created_at=excluded.created_at, "
+                "width=excluded.width, height=excluded.height, source_width=excluded.source_width, "
+                "source_height=excluded.source_height, fit_mode=excluded.fit_mode, "
+                "original_name=excluded.original_name, size_bytes=excluded.size_bytes",
+                record.to_dict(),
+            )
+            self._db.commit()
+        return record
+
     def get(self, image_id: str) -> ImageRecord | None:
         validate_id(image_id)
         with self._lock:

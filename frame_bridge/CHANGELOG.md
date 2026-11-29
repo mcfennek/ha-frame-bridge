@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+- **Todo-Liste auf dem Frame.** Eine Liste mit Kategorien und Einträgen (offen/erledigt) wird als Bild angezeigt und bei jeder Änderung aktualisiert.
+  - Immer derselbe Galerie-Eintrag „Todo-Liste“; nach jedem Update wird die vorige Kopie auf dem Fernseher gelöscht. Ist der Fernseher aus, wird das beim nächsten Mal nachgeholt.
+  - Darstellung `hybrid` (Standard): Die KI malt nur den Hintergrund, die Liste schreibt das Add-on gestochen scharf darauf – Abhaken geht sofort und kostet nichts. `ai`: Die KI malt das ganze Bild; Änderungen werden als Bearbeitung des vorigen Bildes ausgeführt.
+  - Bild einer Liste übernehmen (Foto, Zettel, Grafik): Die KI liest Kategorien und Einträge aus, das Bild wird so angezeigt und bei späteren Änderungen von der KI weiterbearbeitet.
+  - Änderungen, die eintreffen, während ein Bild entsteht, werden zu einem Bild zusammengefasst. Dauert die KI länger als 25 s, antwortet der Aufruf sofort und das Bild folgt.
+  - Pro Aufruf wählbar, ob die Liste sofort gezeigt wird; läuft sie schon, wird sie immer aufgefrischt. Das Zufallsbild wählt die Liste nie.
+  - REST: `GET/PUT/PATCH/DELETE /api/todo`, `POST /api/todo/image`, `/api/todo/image/import`, `/api/todo/restyle`, `/api/todo/display`, `GET /api/todo/picture`.
+  - MCP-Werkzeuge: `get_todo_list`, `set_todo_list`, `update_todo_list`, `import_todo_image`, `restyle_todo_list`, `show_todo_list`, `clear_todo_list`.
+  - Neue Optionen: `openai_api_key`, `todo_render_mode`, `todo_style`, `ai_image_model`, `ai_text_model`, `ai_image_size`, `ai_image_quality`. Ohne API-Schlüssel funktioniert die Liste mit einem Standard-Hintergrund.
+- Schrift Inter (SIL Open Font License) wird mitgeliefert.
+- Behoben: ungültiges YAML in den Übersetzungen der Option `ai_matte`.
+
 ## 0.6.0
 
 - MCP-Server unter `/mcp` für ChatGPT-Plugins und Claude-Connectors (Streamable HTTP).

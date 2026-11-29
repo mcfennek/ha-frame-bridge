@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from . import imaging
+from .ai import ai_from_settings
 from .fetch import FetchError, fetch_public
 from .config import Settings
 from .frame import FrameBackend, FrameError, MatteRefused, valid_matte
@@ -41,6 +42,23 @@ class Bridge:
         self.frame = frame
         self.ha = ha
         self.fetch = fetch_public  # replaceable in tests
+        self.ai = ai_from_settings(settings)  # replaceable in tests
+        self._todo = None
+
+    @property
+    def todo(self):
+        """The to-do picture (created on first use)."""
+        if self._todo is None:
+            from .todo import TodoBoard
+
+            self._todo = TodoBoard(self, self.ai)
+        return self._todo
+
+    def _todo_ids(self) -> tuple[set[str], set[str]]:
+        """Local id and TV copies of the to-do picture; random picks leave them out."""
+        from .todo import TODO_IMAGE_ID
+
+        return {TODO_IMAGE_ID}, {c["content_id"] for c in self.store.copies(TODO_IMAGE_ID)}
 
     # ---------- local library ----------
     async def add_image(
@@ -164,7 +182,9 @@ class Bridge:
             remote_ids = [i["content_id"] for i in await self.frame.list_remote()]
         except FrameError:
             remote_ids = []
-        local = self.store.list()
+        todo_local, todo_tv = self._todo_ids()
+        remote_ids = [c for c in remote_ids if c not in todo_tv]
+        local = [i for i in self.store.list() if i.id not in todo_local]
         on_tv_local = {i.tv_content_id for i in local if i.tv_content_id in remote_ids}
 
         # one entry per picture: TV pictures by content id, local ones not on the TV by local id

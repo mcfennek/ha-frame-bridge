@@ -22,6 +22,27 @@ configuration:
     description: HTTPS address where the API is reachable from outside, e.g. https://frame.example.com. Used in the ChatGPT action schema.
   ai_matte:
     name: Matte for AI assistants
-    description: Used when ChatGPT asks for a matte. Default: modernthin_warm.
+    description: "Used when ChatGPT asks for a matte. Default: modernthin_warm."
+  openai_api_key:
+    name: OpenAI API key
+    description: For to-do pictures (background, AI mode, reading a photo of a list). An API key from platform.openai.com with credit; a ChatGPT subscription does not include API usage. Without a key the to-do list uses a default background.
+  todo_render_mode:
+    name: To-do rendering
+    description: hybrid – the AI paints the background, the add-on writes the list exactly. ai – the AI paints the whole picture on every change.
+  todo_style:
+    name: To-do style
+    description: Default style wish for the AI, e.g. "chalkboard in a French café".
+  ai_image_model:
+    name: Image model
+    description: OpenAI image model, default gpt-image-2.5-sunburst.
+  ai_text_model:
+    name: Text model
+    description: OpenAI model used to read a photo of a list.
+  ai_image_size:
+    name: AI image size
+    description: Size of generated pictures, 16:9 recommended (2048x1152 or 3840x2160).
+  ai_image_quality:
+    name: AI image quality
+    description: low, medium or high – higher costs more and takes longer.
 network:
   8080/tcp: External REST API (only with api_enabled)

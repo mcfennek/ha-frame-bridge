@@ -1,5 +1,5 @@
 name: The Frame Bridge
-version: "0.6.0"
+version: "0.7.0"
 slug: frame_bridge
 description: Bildergalerie, Upload und REST-API für Samsung The Frame
 url: https://github.com/mcfennek/ha-frame-bridge
@@ -29,6 +29,13 @@ options:
   log_level: info
   public_url: ""
   ai_matte: modernthin_warm
+  openai_api_key: ""
+  todo_render_mode: hybrid
+  todo_style: ""
+  ai_image_model: gpt-image-2.5-sunburst
+  ai_text_model: gpt-5.6-sol
+  ai_image_size: 2048x1152
+  ai_image_quality: medium
 schema:
   tv_host: str?
   media_player_entity: str?
@@ -38,3 +45,10 @@ schema:
   log_level: list(debug|info|warning|error)
   public_url: str?
   ai_matte: str
+  openai_api_key: password?
+  todo_render_mode: list(hybrid|ai)
+  todo_style: str?
+  ai_image_model: str
+  ai_text_model: str
+  ai_image_size: str
+  ai_image_quality: list(low|medium|high)

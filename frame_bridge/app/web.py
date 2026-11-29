@@ -21,11 +21,14 @@ from . import __version__
 from .config import INGRESS_PROXY_IP
 from .frame import FrameError, MatteRefused, valid_content_id, valid_matte
 from .imaging import FIT_MODES, ImageError
+from .fetch import FetchError
 from .gpt_schema import gpt_schema
 from . import mcp as mcp_server
 from .oauth import OAuthError, OAuthStore, consent_page, redirect_with
 from .service import Bridge
 from .storage import InvalidImageId
+from .ai import AIError
+from .todo import TODO_IMAGE_ID, TodoError
 
 STATIC_DIR = Path(__file__).parent / "static"
 UPLOAD_CHUNK = 1024 * 1024
@@ -142,6 +145,49 @@ class Mattes(BaseModel):
 
 class ArtModeBody(BaseModel):
     on: bool
+
+
+class TodoItemIn(BaseModel):
+    text: str = Field(max_length=200)
+    done: bool = False
+
+
+class TodoCategoryIn(BaseModel):
+    name: str = Field(max_length=200, examples=["Einkaufen"])
+    items: list[TodoItemIn] = []
+
+
+class TodoSetBody(BaseModel):
+    title: str | None = Field(None, max_length=200, examples=["Wochenende"])
+    categories: list[TodoCategoryIn]
+    style: str | None = Field(None, max_length=400, description="Gestaltungswunsch für die KI")
+    render_mode: str | None = Field(None, description="hybrid (Standard) oder ai")
+    display: bool = Field(True, description="Sofort auf dem Frame zeigen")
+
+
+class TodoChange(BaseModel):
+    action: str = Field(description="add, done, undone, remove, remove_category, rename_category, clear_done")
+    category: str | None = None
+    item: str | None = None
+    new_name: str | None = None
+
+
+class TodoUpdateBody(BaseModel):
+    changes: list[TodoChange] = Field(min_length=1, max_length=50)
+    display: bool = Field(False, description="Sofort zeigen; läuft die Liste schon, wird sie immer aufgefrischt")
+
+
+class TodoRestyleBody(BaseModel):
+    style: str | None = Field(None, max_length=400)
+    render_mode: str | None = None
+    display: bool = True
+
+
+class TodoImportBody(BaseModel):
+    openaiFileIdRefs: list[FileRef] | None = Field(None, max_length=1)
+    image_url: str | None = None
+    title: str | None = Field(None, max_length=200)
+    display: bool = True
 
 
 class Health(BaseModel):
@@ -339,6 +385,68 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
         except FrameError as exc:
             raise _frame_http(exc) from None
         return {"content_id": content_id}
+
+    # ---------- to-do picture ----------
+    async def todo_call(coro):
+        try:
+            return await coro
+        except (TodoError, ImageError) as exc:
+            raise HTTPException(422, str(exc)) from None
+        except AIError as exc:
+            raise HTTPException(502, str(exc)) from None
+        except FrameError as exc:
+            raise _frame_http(exc) from None
+
+    @r.get("/todo", tags=["todo"], summary="Todo-Liste mit Bildstatus")
+    async def todo_get(b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return b.todo.view()
+
+    @r.put("/todo", tags=["todo"], summary="Todo-Liste neu anlegen (ersetzt die bisherige)")
+    async def todo_set(body: TodoSetBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.set_list([c.model_dump() for c in body.categories], body.title, body.style,
+                                               body.render_mode, body.display))
+
+    @r.patch("/todo", tags=["todo"], summary="Einträge hinzufügen, abhaken, entfernen (alle Änderungen auf einmal)")
+    async def todo_update(body: TodoUpdateBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.update([c.model_dump() for c in body.changes], body.display))
+
+    @r.post("/todo/image", tags=["todo"], summary="Bild einer Liste hochladen: wird ausgelesen und angezeigt")
+    async def todo_image(file: UploadFile = File(...), title: str | None = Form(None, max_length=200),
+                         display: bool = Form(True), b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        data = await file.read(max_bytes() + 1)
+        if len(data) > max_bytes():
+            raise HTTPException(413, "Datei zu groß.")
+        return await todo_call(b.todo.import_image(data, title, display))
+
+    @r.post("/todo/image/import", tags=["todo"], summary="Bild einer Liste per Download-Link übernehmen")
+    async def todo_image_import(body: TodoImportBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        link = (body.openaiFileIdRefs[0].download_link if body.openaiFileIdRefs else None) or body.image_url
+        if not link:
+            raise HTTPException(422, "openaiFileIdRefs oder image_url angeben.")
+        try:
+            data, _ = await b.fetch(link, b.settings.max_upload_bytes)
+        except FetchError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return await todo_call(b.todo.import_image(data, body.title, body.display))
+
+    @r.post("/todo/restyle", tags=["todo"], summary="Neues Aussehen (neuer KI-Hintergrund bzw. neues KI-Bild)")
+    async def todo_restyle(body: TodoRestyleBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.restyle(body.style, body.render_mode, body.display))
+
+    @r.post("/todo/display", tags=["todo"], summary="Todo-Liste auf dem Frame anzeigen")
+    async def todo_display(b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.show())
+
+    @r.get("/todo/picture", tags=["todo"], summary="Aktuelles Todo-Bild (3840×2160 JPEG)", response_class=FileResponse)
+    async def todo_picture(b: Bridge = Depends(bridge)):
+        if b.store.get(TODO_IMAGE_ID) is None:
+            raise HTTPException(404, "Noch kein Todo-Bild.")
+        return FileResponse(b.store.image_path(TODO_IMAGE_ID), media_type="image/jpeg",
+                            headers={"Cache-Control": "no-cache"})
+
+    @r.delete("/todo", tags=["todo"], summary="Todo-Liste samt Bild (Galerie und Fernseher) löschen")
+    async def todo_clear(b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.clear())
 
     return r
 

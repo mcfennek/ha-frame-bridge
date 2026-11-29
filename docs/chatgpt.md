@@ -57,8 +57,22 @@ claude mcp add --transport http the-frame https://frame.fenner.berlin/mcp \
 | `show_random_image` | zufälliges Bild, nie das aktuelle | ja |
 | `set_image_matte` | mit/ohne Rahmen bzw. bestimmter Stil | ja |
 | `set_art_mode` | Art Mode an/aus | ja |
+| `get_todo_list` | Todo-Liste mit Status | nein |
+| `set_todo_list` | neue Todo-Liste (ersetzt die alte), Stil und Modus wählbar | ja |
+| `update_todo_list` | hinzufügen, abhaken, wieder öffnen, entfernen – mehrere Änderungen auf einmal | ja |
+| `import_todo_image` | Foto/Grafik einer Liste übernehmen, anzeigen und weiterbearbeiten | ja |
+| `restyle_todo_list` | gleicher Inhalt, neues Aussehen | ja |
+| `show_todo_list` | Todo-Liste anzeigen | ja |
+| `clear_todo_list` | Liste samt Bild löschen | ja |
 
-Löschen auf dem Fernseher gibt es bewusst nicht – nur in der Weboberfläche nach Bestätigung.
+Löschen auf dem Fernseher gibt es bewusst nicht – nur in der Weboberfläche nach Bestätigung. Ausnahme: Die Todo-Liste räumt ihre eigenen alten Versionen auf dem Fernseher selbst auf.
+
+Beispiele für die Todo-Liste:
+
+- *„Mach eine Todo-Liste ‚Wochenende‘: Einkaufen: Brot (erledigt), Butter, Milch (erledigt); Aufräumen: Wohnzimmer (erledigt), Bad. Stil: Kreidetafel.“*
+- *„Butter ist gekauft, und setz Aufschnitt auf die Einkaufsliste.“*
+- *„Hier ist meine Liste“* + Foto → `import_todo_image`
+- *„Gestalte die Todo-Liste weihnachtlich.“*
 
 „Mit Rahmen“ verwendet die Option `ai_matte` (Standard **Modern schmal, Warm**, `modernthin_warm`).
 

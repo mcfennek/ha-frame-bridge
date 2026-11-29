@@ -22,6 +22,27 @@ configuration:
     description: HTTPS-Adresse, unter der die API von außen erreichbar ist, z. B. https://frame.fenner.berlin. Wird im Schema für ChatGPT eingetragen.
   ai_matte:
     name: Passepartout für KI-Assistenten
-    description: Wird verwendet, wenn ChatGPT „mit Passepartout“ wählt. Standard: modernthin_warm (Modern schmal, Warm).
+    description: "Wird verwendet, wenn ChatGPT „mit Passepartout“ wählt. Standard: modernthin_warm (Modern schmal, Warm)."
+  openai_api_key:
+    name: OpenAI-API-Schlüssel
+    description: Für Todo-Bilder (Hintergrund, KI-Modus, Liste aus Foto lesen). Ein API-Schlüssel von platform.openai.com mit Guthaben – das ChatGPT-Abo enthält keine API-Nutzung. Ohne Schlüssel funktioniert die Todo-Liste mit Standard-Hintergrund.
+  todo_render_mode:
+    name: Todo-Darstellung
+    description: hybrid – KI malt nur den Hintergrund, die Liste schreibt das Add-on exakt darauf (schnell, kostenlos beim Abhaken). ai – KI malt das ganze Bild bei jeder Änderung neu.
+  todo_style:
+    name: Todo-Stil
+    description: Standard-Gestaltungswunsch für die KI, z. B. „Kreidetafel in einem französischen Café“.
+  ai_image_model:
+    name: Bildmodell
+    description: OpenAI-Bildmodell, Standard gpt-image-2.5-sunburst.
+  ai_text_model:
+    name: Textmodell
+    description: OpenAI-Modell zum Auslesen eines Listenfotos.
+  ai_image_size:
+    name: Bildgröße der KI
+    description: Größe der erzeugten Bilder, 16:9 empfohlen (2048x1152 oder 3840x2160).
+  ai_image_quality:
+    name: Bildqualität der KI
+    description: low, medium oder high – höher ist teurer und langsamer.
 network:
   8080/tcp: Externe REST-API (nur mit api_enabled)
