@@ -23,7 +23,7 @@ from typing import Any
 
 from PIL import Image
 
-from . import imaging, todo_render
+from . import imaging, todo_boxes, todo_render
 from .ai import AIError, ImageAI
 from .frame import FrameError
 from .storage import ImageRecord
@@ -83,12 +83,15 @@ def normalise_categories(categories: Any) -> list[dict]:
     return out
 
 
-def list_text(state: dict) -> str:
+def list_text(state: dict, with_done: bool = True) -> str:
     lines = []
     for c in state["categories"]:
         lines.append(f'Section "{c["name"]}":')
         for it in c["items"]:
-            lines.append(f'  [{"x" if it["done"] else " "}] {it["text"]}' + (" (done: crossed out)" if it["done"] else ""))
+            if with_done:
+                lines.append(f'  [{"x" if it["done"] else " "}] {it["text"]}' + (" (done: crossed out)" if it["done"] else ""))
+            else:
+                lines.append(f'  [ ] {it["text"]}')
         if not c["items"]:
             lines.append("  (no entries)")
     return "\n".join(lines) or "(the list is empty)"
@@ -126,6 +129,27 @@ def edit_prompt(state: dict, changes: list[str]) -> str:
     )
 
 
+def boxes_edit_prompt(state: dict, changes: list[str]) -> str:
+    """For a user's picture whose ticks the add-on draws itself: the AI only changes entries."""
+    return (
+        "This picture shows a to-do list with empty checkboxes. Apply these changes:\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\nKeep everything else exactly as it is: layout, background, colours, drawings, lettering style and every "
+        "other entry. Every entry has its own empty square checkbox to its left, the same size and style as the "
+        "existing ones. Keep ALL checkboxes empty: no ticks, no crosses, no lines through any text.\n"
+        f"After the changes the list must read exactly:\n{list_text(state, with_done=False)}"
+    )
+
+
+def done_boxes(state: dict) -> set[int]:
+    mapped = {it["box"] for c in state["categories"] for it in c["items"] if it.get("box") is not None}
+    done = {it["box"] for c in state["categories"] for it in c["items"] if it.get("box") is not None and it["done"]}
+    return done | {i for i in state.get("box_done") or [] if i not in mapped}
+
+
+STRUCTURAL = {"add", "remove", "remove_category", "rename_category", "clear_done"}
+
+
 class TodoBoard:
     def __init__(self, bridge, ai: ImageAI, wait: float = WAIT_DEFAULT):
         self.bridge = bridge
@@ -150,6 +174,11 @@ class TodoBoard:
         return self.dir / "background.png"
 
     @property
+    def current_file(self):
+        """The picture as last drawn, in its own size (preview of a user's picture with ticks)."""
+        return self.dir / "current.png"
+
+    @property
     def canvas_file(self):
         """The last picture the AI drew or the user handed in, in its own size (basis for edits)."""
         return self.dir / "canvas.png"
@@ -158,7 +187,7 @@ class TodoBoard:
         s = self.bridge.settings
         return {"exists": False, "title": "To-do", "categories": [], "style": s.todo_style,
                 "render_mode": s.todo_render_mode, "source": "list", "revision": 0, "updated_at": None,
-                "background_style": None, "stale_tv_copies": [],
+                "background_style": None, "stale_tv_copies": [], "boxes": [], "box_done": [], "canvas_size": None,
                 "image": {"revision": 0, "status": "none", "error": None, "updated_at": None}}
 
     def _load(self) -> dict:
@@ -195,7 +224,20 @@ class TodoBoard:
             "updated_at": s["updated_at"], "image_status": status, "image_error": img.get("error"),
             "image_updated_at": img.get("updated_at"), "gallery_image_id": TODO_IMAGE_ID if s["exists"] else None,
             "ai_configured": self.ai.configured,
+            "image_boxes": self._box_view() if s["source"] == "image" else [],
         }
+
+    def _box_view(self) -> list[dict]:
+        s = self.state
+        size = s.get("canvas_size")
+        if not size or not s.get("boxes"):
+            return []
+        w, h = size
+        label = {it["box"]: f'{c["name"]}: {it["text"]}' for c in s["categories"] for it in c["items"]
+                 if it.get("box") is not None}
+        done = done_boxes(s)
+        return [{"index": i, "x": x / w, "y": y / h, "w": bw / w, "h": bh / h, "done": i in done,
+                 "text": label.get(i)} for i, (x, y, bw, bh) in enumerate(s["boxes"])]
 
     # ---------- operations ----------
     def _check_mode(self, mode: str | None) -> str | None:
@@ -230,6 +272,7 @@ class TodoBoard:
             elif s["source"] == "image":  # a list of the user's picture becomes a normal list again
                 s["render_mode"] = self.bridge.settings.todo_render_mode
             s["source"] = "list"
+            s["boxes"], s["box_done"], s["canvas_size"] = [], [], None
             self.canvas_file.unlink(missing_ok=True)
             self._touch()
             self._queue(display=display, full=True)
@@ -241,12 +284,37 @@ class TodoBoard:
         if not isinstance(changes, list) or not changes:
             raise TodoError("Keine Änderungen übergeben.")
         async with self._mutate:
+            ticks_by_addon = self.state["source"] == "image" and bool(self.state.get("boxes"))
+            structural = any(isinstance(ch, dict) and ch.get("action") in STRUCTURAL for ch in changes)
+            if self.state["source"] == "image" and structural and not self.ai.configured:
+                raise TodoError("Einträge hinzufügen oder entfernen geht bei einem eigenen Listenbild nur mit KI "
+                                "(openai_api_key). Abhaken geht ohne. Alternativ eine neue Liste anlegen.")
             cats = json.loads(json.dumps(self.state["categories"]))  # apply all or nothing
-            described = [self._apply(cats, ch) for ch in changes]
+            described = [(ch.get("action") if isinstance(ch, dict) else None, self._apply(cats, ch)) for ch in changes]
             normalise_categories(cats)  # limits
             self.state["categories"] = cats
             self._touch()
-            self._queue(display=display, changes=[d for d in described if d])
+            # with its own ticks the add-on only asks the AI for changes of the entries themselves
+            ai_changes = [d for a, d in described if d and (a in STRUCTURAL or not ticks_by_addon)]
+            self._queue(display=display, changes=ai_changes)
+        return await self._wait()
+
+    async def set_box(self, index: int, done: bool, display: bool = False) -> dict:
+        """Ticks a checkbox of the user's picture by its number (web UI click)."""
+        self._ensure_loop()
+        async with self._mutate:
+            s = self.state
+            if s["source"] != "image" or not 0 <= index < len(s.get("boxes") or []):
+                raise TodoError("Dieses Kästchen gibt es nicht.")
+            item = next((it for c in s["categories"] for it in c["items"] if it.get("box") == index), None)
+            if item is not None:
+                item["done"] = bool(done)
+            else:
+                marks = set(s.get("box_done") or [])
+                (marks.add if done else marks.discard)(index)
+                s["box_done"] = sorted(marks)
+            self._touch()
+            self._queue(display=display)
         return await self._wait()
 
     def _find_cat(self, cats: list[dict], name: str | None, create: bool = False) -> dict | None:
@@ -335,35 +403,54 @@ class TodoBoard:
             if mode:
                 self.state["render_mode"] = mode
             self.state["source"] = "list"
+            self.state["boxes"], self.state["box_done"], self.state["canvas_size"] = [], [], None
             self.canvas_file.unlink(missing_ok=True)
             self._touch()
             self._queue(display=display, full=True, background=True)
         return await self._wait()
 
-    async def import_image(self, data: bytes, title: str | None = None, display: bool = True) -> dict:
-        """A picture of a list: the AI reads it; the picture itself is shown and edited from now on."""
+    async def import_image(self, data: bytes, title: str | None = None, display: bool = True,
+                           categories: list | None = None) -> dict:
+        """A picture of a list, shown as it is. The add-on finds the checkboxes itself and draws the ticks.
+        Which entry belongs to which box comes from `categories` (e.g. read by ChatGPT in the chat), else from
+        the configured AI; without either the boxes can still be ticked by number in the web UI."""
         self._ensure_loop()
-        if not self.ai.configured:
-            raise TodoError("Zum Auslesen eines Bildes muss openai_api_key gesetzt sein.")
         try:
             img = Image.open(io.BytesIO(data))
             img.load()
         except Exception:  # noqa: BLE001
             raise imaging.ImageError("Die Datei ist kein lesbares Bild.") from None
-        result = await self.ai.read_list(data)
-        cats = normalise_categories(result.get("categories") or [])
         buf = io.BytesIO()
         img.convert("RGB").save(buf, "PNG")
+        png = buf.getvalue()
+        boxes = await asyncio.to_thread(todo_boxes.find_boxes, png)
+        read_title = None
+        if categories:
+            cats = normalise_categories(categories)
+        elif self.ai.configured:
+            result = await self.ai.read_list(data)
+            cats = normalise_categories(result.get("categories") or [])
+            read_title = result.get("title")
+        elif boxes:
+            cats = []
+        else:
+            raise TodoError("Im Bild wurden keine Kästchen gefunden. Zum Auslesen der Einträge die Liste im Chat "
+                            "mitgeben oder openai_api_key setzen.")
+        todo_boxes.assign(cats, boxes)
         async with self._mutate:
-            self.canvas_file.write_bytes(buf.getvalue())
+            self.canvas_file.write_bytes(png)
             s = self.state
             s["categories"] = cats
-            s["title"] = _clean(title or result.get("title") or "To-do", "Titel")
+            s["title"] = _clean(title or read_title or "To-do", "Titel")
             s["source"] = "image"
             s["render_mode"] = "ai"
+            s["boxes"], s["box_done"], s["canvas_size"] = boxes, [], list(img.size)
             self._touch()
             self._queue(display=display)  # no change: the picture is shown as handed in
-        return await self._wait()
+        out = await self._wait()
+        out["boxes_found"] = len(boxes)
+        out["boxes_assigned"] = sum(1 for c in cats for it in c["items"] if it.get("box") is not None)
+        return out
 
     async def show(self) -> dict:
         self._ensure_loop()
@@ -386,7 +473,7 @@ class TodoBoard:
             stale = list(self.state.get("stale_tv_copies") or [])
             stale += [c["content_id"] for c in self.bridge.store.copies(TODO_IMAGE_ID)]
             self.bridge.store.delete(TODO_IMAGE_ID)
-            for f in (self.canvas_file, self.background_file):
+            for f in (self.canvas_file, self.background_file, self.current_file):
                 f.unlink(missing_ok=True)
             self.state = self._empty()
             self.state["stale_tv_copies"] = stale
@@ -462,16 +549,29 @@ class TodoBoard:
                 bg = Image.open(io.BytesIO(self.background_file.read_bytes()))
             png = await asyncio.to_thread(todo_render.render, s, bg)
             return png, "crop"
-        if not self.ai.configured:
-            raise AIError("Für diese Liste ist die KI nötig: openai_api_key in den Add-on-Optionen setzen.")
         canvas = self.canvas_file.read_bytes() if self.canvas_file.exists() else None
-        if canvas is None or job["full"]:
-            png = await self.ai.generate(full_prompt(s))
-        elif job["changes"]:
-            png = await self.ai.edit(canvas, edit_prompt(s, job["changes"]))
+        ticks_by_addon = s["source"] == "image" and bool(s.get("boxes"))
+        if canvas is not None and not job["full"] and not job["changes"]:
+            png = canvas  # nothing changed in the picture itself (fresh import, ticks, display)
         else:
-            png = canvas  # nothing changed in the picture (fresh import or only display)
-        self.canvas_file.write_bytes(png)
+            if not self.ai.configured:
+                raise AIError("Für diese Änderung ist die KI nötig: openai_api_key in den Add-on-Optionen setzen.")
+            if canvas is None or job["full"]:
+                png = await self.ai.generate(full_prompt(s))
+            elif ticks_by_addon:
+                png = await self.ai.edit(canvas, boxes_edit_prompt(s, job["changes"]))
+            else:
+                png = await self.ai.edit(canvas, edit_prompt(s, job["changes"]))
+            self.canvas_file.write_bytes(png)
+            if ticks_by_addon:  # new entries, new boxes: find them again and match them to the list
+                boxes = await asyncio.to_thread(todo_boxes.find_boxes, png)
+                for target in (s, self.state):
+                    todo_boxes.assign(target["categories"], boxes)
+                    target["boxes"], target["box_done"] = boxes, []
+                    target["canvas_size"] = list(Image.open(io.BytesIO(png)).size)
+        if ticks_by_addon:
+            png = await asyncio.to_thread(todo_boxes.draw_ticks, png, s["boxes"], done_boxes(s))
+        self.current_file.write_bytes(png)
         return png, "fit"
 
     async def _render(self, s: dict, job: dict) -> None:

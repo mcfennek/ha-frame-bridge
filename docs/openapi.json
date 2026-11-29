@@ -3,7 +3,7 @@
   "info": {
     "title": "The Frame Bridge API",
     "description": "REST-API für The Frame Bridge. Alle Endpunkte unter /api erfordern `Authorization: Bearer <Token>`. Das Token steht in der Weboberfläche unter Einstellungen. Unter /mcp gibt es einen MCP-Server mit OAuth-Anmeldung für ChatGPT und Claude.",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/health": {
@@ -944,6 +944,84 @@
         ]
       }
     },
+    "/api/todo/boxes/{index}": {
+      "post": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Kästchen eines eigenen Listenbildes abhaken (per Nummer)",
+        "operationId": "todo_box_api_todo_boxes__index__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoBoxBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Todo Box Api Todo Boxes  Index  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/todo/canvas": {
+      "get": {
+        "tags": [
+          "todo"
+        ],
+        "summary": "Eigenes Listenbild mit Haken in Originalgröße (PNG)",
+        "operationId": "todo_canvas_api_todo_canvas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/todo/image/import": {
       "post": {
         "tags": [
@@ -1126,6 +1204,18 @@
             "type": "boolean",
             "title": "Display",
             "default": true
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories",
+            "description": "JSON wie bei PUT /api/todo, optional"
           }
         },
         "type": "object",
@@ -1789,6 +1879,24 @@
         ],
         "title": "RemoteImages"
       },
+      "TodoBoxBody": {
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          },
+          "display": {
+            "type": "boolean",
+            "title": "Display",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "done"
+        ],
+        "title": "TodoBoxBody"
+      },
       "TodoCategoryIn": {
         "properties": {
           "name": {
@@ -1888,6 +1996,21 @@
               }
             ],
             "title": "Image Url"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TodoCategoryIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories",
+            "description": "Einträge im Bild in Leserichtung; ohne sie liest die KI (openai_api_key) das Bild"
           },
           "title": {
             "anyOf": [

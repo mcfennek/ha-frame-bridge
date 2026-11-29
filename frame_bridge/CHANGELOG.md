@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- **Eigenes Listenbild ohne KI abhaken.** Beim Übernehmen eines Bildes findet das Add-on die Kästchen selbst (Bildanalyse, keine KI) und malt beim Abhaken einen Haken hinein. Das Original bleibt gespeichert, „wieder offen“ entfernt den Haken.
+- Welcher Eintrag zu welchem Kästchen gehört: ChatGPT gibt die gelesene Liste bei `import_todo_image` als `categories` mit (kostenlos), oder in der Weboberfläche ins Textfeld schreiben; sonst liest die KI des Add-ons (`openai_api_key`). Ohne beides: Kästchen in der Vorschau antippen.
+- Neue Endpunkte `POST /api/todo/boxes/{index}` und `GET /api/todo/canvas`.
+- Einträge hinzufügen oder entfernen auf einem eigenen Bild macht weiterhin die KI; sie lässt dabei alle Kästchen leer, die Haken setzt danach wieder das Add-on.
+- Neue Abhängigkeit: opencv-python-headless.
+
 ## 0.7.2
 
 - Datenschutz: Beim Auslesen eines Listenbildes wird `store: false` gesendet, OpenAI legt kein abrufbares Antwortobjekt an. (Missbrauchsprotokolle bis 30 Tage bleiben, Training ist bei API-Daten standardmäßig aus.)

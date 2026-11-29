@@ -238,3 +238,108 @@ def test_friendly_openai_errors():
     from app.ai import _friendly
     assert "Guthaben" in _friendly(429, "You have no credits remaining. Add credits")
     assert "ungültig" in _friendly(401, "Incorrect API key provided")
+
+
+# ---------- a user's picture of a list: the add-on ticks the boxes itself ----------
+FONT = __import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "fonts" / "Inter-Regular.otf"
+
+
+def list_picture(cards=(("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", ["Rasen", "Hecke"]))) -> bytes:
+    from PIL import ImageDraw, ImageFont
+    im = Image.new("RGB", (1672, 941), (250, 246, 238))
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(str(FONT), 34)
+    for ci, (name, items) in enumerate(cards):
+        x0 = 80 + ci * 560
+        d.rounded_rectangle((x0 - 30, 120, x0 + 480, 700), 30, outline=(120, 160, 200), width=4)
+        d.text((x0, 150), name, font=f, fill=(30, 30, 30))
+        for i, text in enumerate(items):
+            y = 260 + i * 90
+            d.rectangle((x0, y, x0 + 32, y + 32), outline=(25, 25, 25), width=3)
+            d.text((x0 + 60, y - 4), text, font=f, fill=(25, 25, 25))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def green_at(b, box) -> bool:
+    im = Image.open(b.todo.current_file).convert("RGB")
+    x, y, w, h = box
+    px = [im.getpixel((int(x + w * dx), int(y + h * dy))) for dx in (0.3, 0.42, 0.6) for dy in (0.7, 0.9, 0.45)]
+    return any(g > r + 40 and g > bl + 20 for r, g, bl in px)
+
+
+def test_boxes_found_in_reading_order():
+    from app.todo_boxes import card_sizes, find_boxes
+    boxes = find_boxes(list_picture())
+    assert len(boxes) == 5 and card_sizes(boxes) == [3, 2]
+    assert boxes[0][0] < boxes[3][0]  # first card first
+
+
+def test_picture_with_list_from_chat_ticks_without_ai(env):
+    ai = FakeAI(configured=False)
+    b, e, h = setup(env, ai)
+    cats = [{"name": "Einkaufen", "items": [{"text": "Brot"}, {"text": "Butter"}, {"text": "Milch"}]},
+            {"name": "Garten", "items": [{"text": "Rasen"}, {"text": "Hecke"}]}]
+    r = e.post("/api/todo/image", headers=h, files={"file": ("liste.png", list_picture(), "image/png")},
+               data={"categories": __import__("json").dumps(cats)})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["boxes_found"] == 5 and v["boxes_assigned"] == 5 and v["source"] == "image"
+    r = e.patch("/api/todo", headers=h, json={"changes": [{"action": "done", "item": "Hecke"}]})
+    assert r.status_code == 200, r.text
+    st = b.todo.state
+    hecke = st["categories"][1]["items"][1]
+    assert hecke["done"] and green_at(b, st["boxes"][hecke["box"]])
+    assert not green_at(b, st["boxes"][0])
+    assert not ai.generated and not ai.edits and ai.reads == 0
+    # undo
+    e.patch("/api/todo", headers=h, json={"changes": [{"action": "undone", "item": "Hecke"}]})
+    assert not green_at(b, st["boxes"][hecke["box"]])
+    # adding needs the AI for a user's picture
+    r = e.patch("/api/todo", headers=h, json={"changes": [{"action": "add", "category": "Garten", "item": "Laub"}]})
+    assert r.status_code == 422 and "KI" in r.json()["detail"]
+
+
+def test_picture_without_any_list_can_be_ticked_by_click(env):
+    b, e, h = setup(env, FakeAI(configured=False))
+    v = e.post("/api/todo/image", headers=h, files={"file": ("l.png", list_picture(), "image/png")}).json()
+    assert v["categories"] == [] and len(v["image_boxes"]) == 5
+    v = e.post("/api/todo/boxes/1", headers=h, json={"done": True}).json()
+    assert [bx["done"] for bx in v["image_boxes"]] == [False, True, False, False, False]
+    assert green_at(b, b.todo.state["boxes"][1])
+    assert e.get("/api/todo/canvas", headers=h).headers["content-type"] == "image/png"
+    assert e.post("/api/todo/boxes/9", headers=h, json={"done": True}).status_code == 422
+
+
+def test_picture_entries_added_by_ai_keep_own_ticks(env):
+    class EditAI(FakeAI):
+        async def edit(self, image, prompt):
+            self.edits.append(prompt)
+            return list_picture((("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", ["Rasen", "Hecke", "Laub"])))
+    ai = EditAI()
+    b, e, h = setup(env, ai)
+    cats = [{"name": "Einkaufen", "items": ["Brot", "Butter", "Milch"]}, {"name": "Garten", "items": ["Rasen", "Hecke"]}]
+    e.post("/api/todo/image", headers=h, files={"file": ("l.png", list_picture(), "image/png")},
+           data={"categories": __import__("json").dumps(cats)})
+    e.patch("/api/todo", headers=h, json={"changes": [{"action": "done", "item": "Brot"},
+                                                      {"action": "add", "category": "Garten", "item": "Laub"}]})
+    assert len(ai.edits) == 1 and "Keep ALL checkboxes empty" in ai.edits[0] and "Brot" not in ai.edits[0].split("\n")[1]
+    st = b.todo.state
+    assert len(st["boxes"]) == 6 and st["categories"][1]["items"][2]["box"] == 5
+    assert green_at(b, st["boxes"][0])  # Brot ticked by the add-on on the new picture
+
+
+def test_mcp_import_with_categories(env):
+    b, e, h = setup(env)
+
+    async def fake_fetch(url, max_bytes):
+        return list_picture(), "image/png"
+    b.fetch = fake_fetch
+    r = e.post("/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "import_todo_image", "arguments": {
+            "image": {"download_url": "https://files.oaiusercontent.com/x", "file_id": "x"},
+            "categories": [{"name": "Einkaufen", "items": [{"text": "Brot"}, {"text": "Butter"}, {"text": "Milch"}]},
+                           {"name": "Garten", "items": [{"text": "Rasen"}, {"text": "Hecke"}]}]}}}).json()["result"]
+    assert r["isError"] is False, r
+    assert r["structuredContent"]["boxes_assigned"] == 5 and "image_boxes" not in r["structuredContent"]

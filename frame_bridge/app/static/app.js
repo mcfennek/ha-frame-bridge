@@ -524,20 +524,43 @@ function renderTodo(d) {
   const st = $("todo-status");
   st.className = "status " + cls;
   st.lastElementChild.textContent = text + (d.image_error ? " – " + d.image_error : "");
-  const mode = d.source === "image" ? "eigenes Bild, KI bearbeitet" : d.render_mode === "ai" ? "KI malt alles" : "Hybrid";
+  const mode = d.source === "image" ? "eigenes Bild, Haken setzt das Add-on" : d.render_mode === "ai" ? "KI malt alles" : "Hybrid";
   $("todo-meta").textContent = exists
-    ? `${d.open_items} offen · ${mode}${d.style ? " · Stil: " + d.style : ""}${d.ai_configured ? "" : " · keine KI eingerichtet (openai_api_key)"}`
+    ? `${(d.categories || []).length ? d.open_items + " offen"
+        : (d.image_boxes || []).filter((b) => b.done).length + " von " + (d.image_boxes || []).length + " abgehakt"} · ${mode}${d.style ? " · Stil: " + d.style : ""}${d.ai_configured ? "" : " · keine KI eingerichtet (openai_api_key)"}`
     : (d.ai_configured ? "Lege unten eine Liste an oder übernimm ein Bild." : "Lege unten eine Liste an. Für KI-Hintergründe und Bilder openai_api_key in der Konfiguration setzen.");
   for (const id of ["todo-show", "todo-restyle-btn", "todo-clear"]) $(id).disabled = !exists;
-  $("todo-edit").hidden = !exists;
+  $("todo-edit").hidden = !exists || (d.source === "image" && !(d.categories || []).length);
   if (!exists) $("todo-restyle").hidden = true;
   $("todo-new-wrap").open = !exists || $("todo-new-wrap").open;
 
   const img = $("todo-img");
   const hasImg = exists && d.image_updated_at;
+  const ownPicture = exists && d.source === "image" && hasImg;
   img.hidden = !hasImg;
   $("todo-noimg").hidden = !!hasImg;
-  if (hasImg) img.src = "api/todo/picture?t=" + encodeURIComponent(d.image_updated_at);
+  $("todo-preview").hidden = ownPicture;
+  $("todo-canvas").hidden = !ownPicture;
+  $("todo-canvas-hint").hidden = !(ownPicture && (d.image_boxes || []).length);
+  if (ownPicture) {
+    $("todo-canvas-img").src = "api/todo/canvas?t=" + encodeURIComponent(d.image_updated_at);
+    const spots = $("todo-hotspots");
+    spots.replaceChildren();
+    for (const bx of d.image_boxes || []) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hotspot";
+      Object.assign(btn.style, { left: bx.x * 100 + "%", top: bx.y * 100 + "%", width: bx.w * 100 + "%", height: bx.h * 100 + "%" });
+      btn.title = (bx.text || `Kästchen ${bx.index + 1}`) + (bx.done ? " – erledigt" : "");
+      btn.setAttribute("aria-label", btn.title);
+      btn.onclick = () => todoCall(`api/todo/boxes/${bx.index}`,
+        jsonOpts("POST", { done: !bx.done, display: $("todo-display").checked }),
+        bx.done ? "Wieder offen." : "Abgehakt.");
+      spots.append(btn);
+    }
+  } else if (hasImg) img.src = "api/todo/picture?t=" + encodeURIComponent(d.image_updated_at);
+  const structuralOk = d.source !== "image" || d.ai_configured;
+  $("todo-newcat").hidden = !structuralOk;
 
   const wrap = $("todo-cats");
   wrap.replaceChildren();
@@ -568,6 +591,7 @@ function renderTodo(d) {
       };
       box.append(row);
     }
+    if (!structuralOk) { wrap.append(box); continue; }
     const add = document.createElement("form");
     add.className = "todo-add";
     add.innerHTML = '<input type="text" maxlength="120" placeholder="Eintrag hinzufügen …">';
@@ -626,7 +650,10 @@ $("todo-file").addEventListener("change", async (e) => {
   const fd = new FormData();
   fd.append("file", f);
   fd.append("display", "true");
-  todoMsg("Die KI liest die Liste aus …");
+  const typed = $("todo-new-text").value.trim();
+  if (typed) fd.append("categories", JSON.stringify(parseTodoText(typed)));
+  if ($("todo-new-title").value.trim()) fd.append("title", $("todo-new-title").value.trim());
+  todoMsg(typed || !todo.data?.ai_configured ? "Bild wird übernommen …" : "Die KI liest die Liste aus …");
   const d = await todoCall("api/todo/image", { method: "POST", body: fd }, "Bild übernommen.");
   if (d) $("todo-new-wrap").open = false;
 });

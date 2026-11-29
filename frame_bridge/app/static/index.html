@@ -106,7 +106,11 @@
   <!-- ============ To-do view ============ -->
   <main id="view-todo" hidden>
     <section class="panel todo-head">
-      <div class="todo-preview"><img id="todo-img" alt="Todo-Bild"><span id="todo-noimg">Noch kein Bild</span></div>
+      <div>
+        <div class="todo-preview" id="todo-preview"><img id="todo-img" alt="Todo-Bild"><span id="todo-noimg">Noch kein Bild</span></div>
+        <div class="todo-canvas" id="todo-canvas" hidden><img id="todo-canvas-img" alt="Listenbild"><div id="todo-hotspots"></div></div>
+        <p class="hint" id="todo-canvas-hint" hidden>Auf ein Kästchen tippen, um es abzuhaken.</p>
+      </div>
       <div class="todo-info">
         <h2 id="todo-title-h">Todo-Liste</h2>
         <p class="status" id="todo-status"><span class="dot"></span><span>…</span></p>
@@ -160,7 +164,7 @@
         </form>
         <div class="todo-upload">
           <h3>… oder Bild einer Liste übernehmen</h3>
-          <p class="hint">Foto eines Zettels, Whiteboards oder eine Grafik. Die KI liest die Einträge aus, das Bild wird so angezeigt und bei Änderungen weiterbearbeitet.</p>
+          <p class="hint">Grafik oder Foto einer Liste mit Kästchen. Das Bild wird so angezeigt, die Kästchen erkennt das Add-on selbst und setzt die Haken ohne KI. Damit Abhaken auch per Name klappt: Einträge oben ins Textfeld schreiben (in Leserichtung) – oder die KI liest sie aus, falls ein API-Schlüssel eingerichtet ist. Ohne beides hakst du per Tippen auf das Kästchen ab.</p>
           <label class="btn soft">Bild auswählen<input type="file" id="todo-file" accept="image/jpeg,image/png,image/webp" hidden></label>
         </div>
       </details>

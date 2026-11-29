@@ -7,6 +7,7 @@ external_app: the REST API alone, every request needs the bearer token. Only sta
 """
 from __future__ import annotations
 
+import json
 import secrets
 from pathlib import Path
 from typing import Any, Callable
@@ -177,6 +178,11 @@ class TodoUpdateBody(BaseModel):
     display: bool = Field(False, description="Sofort zeigen; läuft die Liste schon, wird sie immer aufgefrischt")
 
 
+class TodoBoxBody(BaseModel):
+    done: bool
+    display: bool = False
+
+
 class TodoRestyleBody(BaseModel):
     style: str | None = Field(None, max_length=400)
     render_mode: str | None = None
@@ -186,6 +192,8 @@ class TodoRestyleBody(BaseModel):
 class TodoImportBody(BaseModel):
     openaiFileIdRefs: list[FileRef] | None = Field(None, max_length=1)
     image_url: str | None = None
+    categories: list[TodoCategoryIn] | None = Field(None, description="Einträge im Bild in Leserichtung; "
+                                                    "ohne sie liest die KI (openai_api_key) das Bild")
     title: str | None = Field(None, max_length=200)
     display: bool = True
 
@@ -413,11 +421,31 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
 
     @r.post("/todo/image", tags=["todo"], summary="Bild einer Liste hochladen: wird ausgelesen und angezeigt")
     async def todo_image(file: UploadFile = File(...), title: str | None = Form(None, max_length=200),
-                         display: bool = Form(True), b: Bridge = Depends(bridge)) -> dict[str, Any]:
+                         display: bool = Form(True),
+                         categories: str | None = Form(None, description="JSON wie bei PUT /api/todo, optional"),
+                         b: Bridge = Depends(bridge)) -> dict[str, Any]:
         data = await file.read(max_bytes() + 1)
         if len(data) > max_bytes():
             raise HTTPException(413, "Datei zu groß.")
-        return await todo_call(b.todo.import_image(data, title, display))
+        cats = None
+        if categories:
+            try:
+                cats = json.loads(categories)
+            except ValueError:
+                raise HTTPException(422, "categories ist kein gültiges JSON.") from None
+        return await todo_call(b.todo.import_image(data, title, display, cats))
+
+    @r.post("/todo/boxes/{index}", tags=["todo"], summary="Kästchen eines eigenen Listenbildes abhaken (per Nummer)")
+    async def todo_box(index: int, body: TodoBoxBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        return await todo_call(b.todo.set_box(index, body.done, body.display))
+
+    @r.get("/todo/canvas", tags=["todo"], summary="Eigenes Listenbild mit Haken in Originalgröße (PNG)",
+           response_class=FileResponse)
+    async def todo_canvas(b: Bridge = Depends(bridge)):
+        f = b.todo.current_file
+        if not f.exists():
+            raise HTTPException(404, "Noch kein Bild.")
+        return FileResponse(f, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
     @r.post("/todo/image/import", tags=["todo"], summary="Bild einer Liste per Download-Link übernehmen")
     async def todo_image_import(body: TodoImportBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
@@ -428,7 +456,8 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
             data, _ = await b.fetch(link, b.settings.max_upload_bytes)
         except FetchError as exc:
             raise HTTPException(422, str(exc)) from None
-        return await todo_call(b.todo.import_image(data, body.title, body.display))
+        cats = [c.model_dump() for c in body.categories] if body.categories else None
+        return await todo_call(b.todo.import_image(data, body.title, body.display, cats))
 
     @r.post("/todo/restyle", tags=["todo"], summary="Neues Aussehen (neuer KI-Hintergrund bzw. neues KI-Bild)")
     async def todo_restyle(body: TodoRestyleBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:

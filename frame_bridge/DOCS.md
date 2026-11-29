@@ -65,7 +65,7 @@ Eine Liste mit Kategorien und Einträgen wird als Bild auf dem Frame angezeigt. 
 - **Ein Bild, ein Name:** In der Galerie heißt es immer „Todo-Liste“. Nach jeder Änderung kommt die neue Version auf den Fernseher und die vorige wird dort gelöscht.
 - **Hybrid (Standard):** Die KI malt nur einmal einen Hintergrund passend zum Stil, die Liste schreibt das Add-on darauf. Abhaken und Hinzufügen gehen sofort und kosten nichts.
 - **KI-Modus (`ai`):** Die KI malt das ganze Bild; jede Änderung ist eine Bearbeitung des vorigen Bildes (ca. 20–60 s, kostet API-Guthaben, Schrift kann abweichen).
-- **Bild als Liste:** Ein Foto oder eine Grafik einer Liste wird ausgelesen, unverändert angezeigt und danach von der KI weiterbearbeitet.
+- **Bild als Liste:** Eine Grafik oder ein Foto einer Liste mit Kästchen wird unverändert angezeigt. Die Kästchen erkennt das Add-on selbst und setzt beim Abhaken einen Haken hinein – ohne KI. Die Zuordnung Eintrag ↔ Kästchen kommt von ChatGPT (liest das Bild im Chat), aus dem Textfeld der Weboberfläche oder von der KI des Add-ons; ohne sie hakst du per Tippen auf das Kästchen ab. Nur Hinzufügen/Entfernen von Einträgen braucht hier die KI.
 - **Anzeigen:** Neue Listen erscheinen sofort, Änderungen standardmäßig im Hintergrund (`display` pro Aufruf). Läuft die Liste gerade, wird sie immer aufgefrischt.
 
 Die KI ist optional: Ohne `openai_api_key` gibt es die Liste im Hybrid-Modus mit einem schlichten Papier-Hintergrund. Der Schlüssel stammt von platform.openai.com und braucht Guthaben – ein ChatGPT-Abo enthält keine API-Nutzung.

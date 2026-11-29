@@ -134,10 +134,13 @@ TOOLS = [
           "die vorige Version wird auf dem Fernseher gelöscht.",
           {"changes": _CHANGES, "display": _display(False)}, ["changes"]),
     _tool("import_todo_image", "Bild als Todo-Liste übernehmen",
-          "Ein Bild einer Liste (Foto, Zettel, Grafik) wird ausgelesen, so wie es ist angezeigt und bei späteren "
-          "Änderungen von der KI weiterbearbeitet.",
+          "Ein Bild einer Liste mit Kästchen (Foto, Zettel, Grafik) wird so, wie es ist, als Todo-Liste angezeigt. "
+          "Lies die Liste im Bild selbst und gib sie als categories mit: Kategorien (Karten/Abschnitte) in "
+          "Leserichtung – Zeilen von oben nach unten, darin von links nach rechts – und die Einträge jeder Kategorie "
+          "von oben nach unten, genau wie im Bild. Das Add-on findet die Kästchen selbst und setzt die Haken beim "
+          "Abhaken selbst (update_todo_list mit done), ohne das Bild neu zu malen.",
           {"image": _FILE, "image_url": {"type": "string", "description": "Öffentliche https-Adresse (statt image)"},
-           "title": {"type": "string"}, "display": _display(True)},
+           "categories": _CATEGORIES, "title": {"type": "string"}, "display": _display(True)},
           meta={"openai/fileParams": ["image"]}),
     _tool("restyle_todo_list", "Todo-Liste neu gestalten",
           "Gleicher Inhalt, neues Aussehen: neuer KI-Hintergrund bzw. komplett neues KI-Bild.",
@@ -252,7 +255,9 @@ async def call_tool(bridge: Bridge, name: str, args: dict) -> dict:
 async def _todo_tool(bridge: Bridge, name: str, args: dict) -> dict:
     board = bridge.todo
     if name == "get_todo_list":
-        return board.view()
+        out = board.view()
+        out.pop("image_boxes", None)
+        return out
     if name == "set_todo_list":
         return await board.set_list(args.get("categories"), args.get("title"), args.get("style"),
                                     args.get("render_mode"), bool(args.get("display", True)))
@@ -265,7 +270,10 @@ async def _todo_tool(bridge: Bridge, name: str, args: dict) -> dict:
         if not link:
             raise ToolError("Kein Bild übergeben (image oder image_url).")
         data, _ = await bridge.fetch(str(link), bridge.settings.max_upload_bytes)
-        return await board.import_image(data, args.get("title"), bool(args.get("display", True)))
+        out = await board.import_image(data, args.get("title"), bool(args.get("display", True)),
+                                       args.get("categories"))
+        out.pop("image_boxes", None)  # coordinates are of no use in the chat
+        return out
     if name == "restyle_todo_list":
         return await board.restyle(args.get("style"), args.get("render_mode"), bool(args.get("display", True)))
     if name == "show_todo_list":
