@@ -162,7 +162,26 @@ class TodoBoard:
         self._pending: dict[str, Any] = {"changes": [], "display": False, "full": False, "background": False}
         self._worker: asyncio.Task | None = None
         self._done_rev = self.state["image"].get("revision", 0)
+        self._migrate_boxes()
         self._warning: str | None = None
+
+    def _migrate_boxes(self) -> None:
+        """Lists from 0.8.0–0.8.2 kept boxes without their card and could be matched wrongly when the picture
+        already had ticks. Detect and match once more; ticks follow the entries."""
+        s = self.state
+        boxes = s.get("boxes") or []
+        if s.get("source") != "image" or not boxes or len(boxes[0]) > 4 or not self.canvas_file.exists():
+            return
+        try:
+            new = todo_boxes.find_boxes(self.canvas_file.read_bytes())
+        except Exception:  # noqa: BLE001 - keep the old state rather than fail at start
+            _LOGGER.exception("Kästchen konnten nicht neu erkannt werden")
+            return
+        todo_boxes.assign(s["categories"], new)
+        s["boxes"], s["box_done"] = new, []
+        s["revision"] += 1  # the picture on the TV is redrawn on the next change or "show"
+        self._save()
+        _LOGGER.info("Todo: Kästchen neu zugeordnet (%d erkannt)", len(new))
 
     # ---------- persistence ----------
     @property
@@ -236,8 +255,8 @@ class TodoBoard:
         label = {it["box"]: f'{c["name"]}: {it["text"]}' for c in s["categories"] for it in c["items"]
                  if it.get("box") is not None}
         done = done_boxes(s)
-        return [{"index": i, "x": x / w, "y": y / h, "w": bw / w, "h": bh / h, "done": i in done,
-                 "text": label.get(i)} for i, (x, y, bw, bh) in enumerate(s["boxes"])]
+        return [{"index": i, "x": b[0] / w, "y": b[1] / h, "w": b[2] / w, "h": b[3] / h, "done": i in done,
+                 "text": label.get(i)} for i, b in enumerate(s["boxes"])]
 
     # ---------- operations ----------
     def _check_mode(self, mode: str | None) -> str | None:

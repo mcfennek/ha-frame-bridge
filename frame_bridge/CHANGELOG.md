@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+- Behoben: Bei einem Listenbild, in dem schon Einträge abgehakt waren, landeten Haken im falschen Kästchen. Kästchen werden jetzt der Karte zugeordnet, in der sie liegen (erkannte Rahmen), und Einträge Karte für Karte; bereits abgehakte Einträge und ganz erledigte Karten verschieben nichts mehr.
+- Bestehende Listen werden beim Start einmal neu zugeordnet.
+
 ## 0.8.2
 
 - Protokoll: Aufrufe der MCP-Werkzeuge (Name, Argumente ohne Inhalte), abgelehnte Aufrufe mit Grund und das Abrufen der Werkzeugliste werden mitgeschrieben – hilft, wenn ChatGPT nicht das erwartete Werkzeug nimmt.

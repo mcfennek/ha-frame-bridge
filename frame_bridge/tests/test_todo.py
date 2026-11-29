@@ -244,7 +244,8 @@ def test_friendly_openai_errors():
 FONT = __import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "fonts" / "Inter-Regular.otf"
 
 
-def list_picture(cards=(("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", ["Rasen", "Hecke"]))) -> bytes:
+def list_picture(cards=(("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", ["Rasen", "Hecke"])),
+                 ticked=()) -> bytes:
     from PIL import ImageDraw, ImageFont
     im = Image.new("RGB", (1672, 941), (250, 246, 238))
     d = ImageDraw.Draw(im)
@@ -256,6 +257,8 @@ def list_picture(cards=(("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", [
         for i, text in enumerate(items):
             y = 260 + i * 90
             d.rectangle((x0, y, x0 + 32, y + 32), outline=(25, 25, 25), width=3)
+            if text in ticked:  # already ticked in the picture: no empty box any more
+                d.line((x0 + 4, y + 16, x0 + 14, y + 28, x0 + 40, y - 8), fill=(30, 140, 60), width=8)
             d.text((x0 + 60, y - 4), text, font=f, fill=(25, 25, 25))
     buf = io.BytesIO()
     im.save(buf, "PNG")
@@ -264,7 +267,7 @@ def list_picture(cards=(("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", [
 
 def green_at(b, box) -> bool:
     im = Image.open(b.todo.current_file).convert("RGB")
-    x, y, w, h = box
+    x, y, w, h = box[:4]
     px = [im.getpixel((int(x + w * dx), int(y + h * dy))) for dx in (0.3, 0.42, 0.6) for dy in (0.7, 0.9, 0.45)]
     return any(g > r + 40 and g > bl + 20 for r, g, bl in px)
 
@@ -354,3 +357,17 @@ def test_gallery_download(env):
     cd = r.headers["content-disposition"]
     assert "attachment" in cd and "Herbst%20_%20Laub.jpg" in cd
     assert "attachment" not in env["ingress"].get(f"/api/images/{rec.id}/file").headers.get("content-disposition", "")
+
+
+def test_items_already_ticked_in_the_picture_are_skipped():
+    from app.todo_boxes import assign, find_boxes
+    cards = (("Einkaufen", ["Brot", "Butter", "Milch"]), ("Garten", ["Rasen", "Hecke"]), ("Haus", ["Fenster"]))
+    png = list_picture(cards, ticked=("Brot", "Butter", "Fenster"))
+    boxes = find_boxes(png)
+    assert len(boxes) == 3  # Milch, Rasen, Hecke; Haus has no empty box at all
+    cats = [{"name": n, "items": [{"text": t, "done": t in ("Brot", "Butter", "Fenster")} for t in items]}
+            for n, items in cards]
+    assign(cats, boxes)
+    box_of = {it["text"]: it.get("box") for c in cats for it in c["items"]}
+    assert box_of == {"Brot": None, "Butter": None, "Milch": 0, "Rasen": 1, "Hecke": 2, "Fenster": None}
+    assert boxes[0][0] < boxes[1][0]

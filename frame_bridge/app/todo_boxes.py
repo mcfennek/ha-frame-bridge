@@ -16,10 +16,27 @@ def _cv2():
     return cv2
 
 
-def find_boxes(png: bytes) -> list[list[int]]:
-    """[x, y, w, h] of every empty square checkbox, in pixels of the picture."""
+def _card_rects(rgb: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Large framed areas (cards, boxes around a section) – candidates for the card a checkbox sits in."""
     cv2 = _cv2()
-    img = np.array(Image.open(io.BytesIO(png)).convert("L"))
+    H, W = rgb.shape[:2]
+    edges = cv2.Canny(cv2.GaussianBlur(rgb, (5, 5), 0), 40, 120)
+    edges = cv2.dilate(edges, np.ones((5, 5), np.uint8), iterations=2)
+    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    out = set()
+    for c in contours:
+        x, y, w, h = cv2.boundingRect(c)
+        if 0.12 * W < w < 0.9 * W and 0.18 * H < h < 0.9 * H:
+            out.add((x, y, w, h))
+    return list(out)
+
+
+def find_boxes(png: bytes) -> list[list[int]]:
+    """[x, y, w, h, card] of every empty square checkbox in reading order, in pixels of the picture.
+    card numbers the section (card) the box belongs to, also in reading order."""
+    cv2 = _cv2()
+    rgb = np.array(Image.open(io.BytesIO(png)).convert("RGB"))
+    img = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     scale = max(img.shape) / REF_WIDTH
     if scale > 1.6 or scale < 0.6:  # work on a normalised size, map back afterwards
         f = 1 / scale
@@ -89,12 +106,45 @@ def find_boxes(png: bytes) -> list[list[int]]:
         right = th[y + m:y + bh - m, x + bw + 2:x + bw + gap]
         if (left.size == 0 or (left > 0).mean() < 0.04) and (right.size == 0 or (right > 0).mean() < 0.04):
             out.append([round(v / f) for v in (x, y, bw, bh)])
-    return [b for card in group_cards(out) for b in card]
+    return _order(out, _card_rects(rgb))
 
 
-def group_cards(boxes: list[list[int]]) -> list[list[list[int]]]:
-    """Boxes underneath each other at the same left edge form one card (one category).
-    Cards in reading order: rows of cards from top to bottom, left to right."""
+def _order(boxes: list[list[int]], rects: list[tuple[int, int, int, int]]) -> list[list[int]]:
+    """Puts boxes into cards and reading order. A box belongs to the smallest framed area around it;
+    boxes without a frame are grouped by their common left edge."""
+    def frame_of(b):
+        x, y, w, h = b[:4]
+        inside = [r for r in rects if r[0] <= x and r[1] <= y and r[0] + r[2] >= x + w and r[1] + r[3] >= y + h]
+        return min(inside, key=lambda r: r[2] * r[3]) if inside else None
+
+    framed: dict[tuple, list[list[int]]] = {}
+    loose = []
+    for b in boxes:
+        r = frame_of(b)
+        if r is None:
+            loose.append(b)
+        else:
+            framed.setdefault(r, []).append(b)
+    groups = [(r, sorted(bs, key=lambda b: b[1])) for r, bs in framed.items()]
+    for card in _heuristic_cards(loose):
+        x0, y0 = min(b[0] for b in card), min(b[1] for b in card)
+        groups.append(((x0, y0, 1, max(b[1] + b[3] for b in card) - y0), card))
+    # rows of cards: a card starts a new row when its top lies below the middle of the current row's first card
+    groups.sort(key=lambda g: (g[0][1], g[0][0]))
+    rows: list[list] = []
+    for g in groups:
+        if rows and g[0][1] < rows[-1][0][0][1] + rows[-1][0][0][3] / 2:
+            rows[-1].append(g)
+        else:
+            rows.append([g])
+    out = []
+    for n, g in enumerate(g for row in rows for g in sorted(row, key=lambda g: g[0][0])):
+        out += [[*b[:4], n] for b in g[1]]
+    return out
+
+
+def _heuristic_cards(boxes: list[list[int]]) -> list[list[list[int]]]:
+    """Boxes underneath each other at the same left edge form one card (one category)."""
     cards: list[list[list[int]]] = []
     for b in sorted(boxes, key=lambda r: (r[0], r[1])):
         for c in cards:
@@ -106,40 +156,47 @@ def group_cards(boxes: list[list[int]]) -> list[list[list[int]]]:
             cards.append([b])
     for c in cards:
         c.sort(key=lambda r: r[1])
-    cards.sort(key=lambda c: c[0][1])
-    rows: list[list[list[list[int]]]] = []
-    for c in cards:
-        if rows and abs(c[0][1] - rows[-1][0][0][1]) < c[0][3] * 4:
-            rows[-1].append(c)
-        else:
-            rows.append([c])
-    return [c for row in rows for c in sorted(row, key=lambda c: c[0][0])]
+    return cards
 
 
-def card_sizes(boxes: list[list[int]]) -> list[int]:
-    return [len(c) for c in group_cards(boxes)]
+def card_groups(boxes: list[list]) -> list[list[int]]:
+    """Indices of the boxes per card, cards in reading order (boxes come ordered from find_boxes)."""
+    groups: dict[int, list[int]] = {}
+    for i, b in enumerate(boxes):
+        groups.setdefault(b[4] if len(b) > 4 else 0, []).append(i)
+    return [groups[k] for k in sorted(groups)]
 
 
-def assign(categories: list[dict], boxes: list[list[int]]) -> None:
-    """Writes item['box'] = index into boxes. Card by card when the numbers fit, else in plain order."""
+def card_sizes(boxes: list[list]) -> list[int]:
+    return [len(g) for g in card_groups(boxes)]
+
+
+def assign(categories: list[dict], boxes: list[list]) -> None:
+    """Writes item['box'] = index into boxes, card by card.
+
+    Entries already ticked in the picture have no empty box any more, and a card whose entries are all
+    ticked has no empty box at all, so the open entries are matched first."""
     for c in categories:
         for it in c["items"]:
             it.pop("box", None)
-    sizes = card_sizes(boxes)
-    # entries already ticked in the picture have no empty box any more, so also try with the open ones only
-    for pick in (lambda it: True, lambda it: not it["done"]):
-        per_cat = [[it for it in c["items"] if pick(it)] for c in categories]
-        flat = [it for group in per_cat for it in group]
-        if [len(g) for g in per_cat if g] == sizes or len(flat) == len(boxes):
-            for i, it in enumerate(flat[:len(boxes)]):
-                it["box"] = i
+    groups = card_groups(boxes)
+
+    def fill(items: list[dict], idx: list[int]) -> None:
+        for it, i in zip(items, idx):
+            it["box"] = i
+
+    with_open = [c for c in categories if any(not it["done"] for it in c["items"])]
+    for cats in (with_open, categories):
+        if len(cats) == len(groups):
+            for c, idx in zip(cats, groups):
+                open_items = [it for it in c["items"] if not it["done"]]
+                fill(open_items if len(open_items) == len(idx) or len(c["items"]) != len(idx) else c["items"], idx)
             return
-    # different numbers: match categories to cards in order, as far as each goes
-    start = 0
-    for c, n in zip(categories, sizes):
-        for k, it in enumerate(c["items"][:n]):
-            it["box"] = start + k
-        start += n
+    # sections do not match the cards: plain order of the open entries
+    flat_open = [it for c in categories for it in c["items"] if not it["done"]]
+    flat_all = [it for c in categories for it in c["items"]]
+    fill(flat_open if len(flat_open) == len(boxes) or len(flat_all) != len(boxes) else flat_all,
+         list(range(len(boxes))))
 
 
 def draw_ticks(png: bytes, boxes: list[list[int]], done: set[int]) -> bytes:
@@ -148,7 +205,7 @@ def draw_ticks(png: bytes, boxes: list[list[int]], done: set[int]) -> bytes:
     for i in sorted(done):
         if not 0 <= i < len(boxes):
             continue
-        x, y, w, h = boxes[i]
+        x, y, w, h = boxes[i][:4]
         lw = max(5, int(w * 0.22))
         pts = [(x + w * 0.05, y + h * 0.45), (x + w * 0.28, y + h * 0.72), (x + w * 0.42, y + h * 1.02),
                (x + w * 0.75, y + h * 0.20), (x + w * 1.25, y - h * 0.45)]
