@@ -90,6 +90,11 @@
       </form>
     </section>
 
+    <section class="planned" id="planned" aria-label="Geplante Anzeigen" hidden>
+      <h2>Geplant</h2>
+      <ul class="planned-list" id="planned-list"></ul>
+    </section>
+
     <section class="gallery" id="gallery" aria-label="Galerie">
       <div class="gallery-head">
         <h2>Meine Bilder</h2>
@@ -227,6 +232,23 @@
   </form>
 </dialog>
 
+<dialog id="plan-dialog" class="plan-dialog">
+  <form method="dialog">
+    <h3>Zu einer Zeit anzeigen</h3>
+    <p class="hint" id="plan-title"></p>
+    <label class="field"><span>Datum und Uhrzeit</span>
+      <input type="datetime-local" id="plan-at" required step="60"></label>
+    <div class="plan-quick">
+      <button class="btn ghost small" type="button" id="plan-midnight">Nächste Mitternacht (00:00)</button>
+    </div>
+    <p class="hint">Das Bild wird gleich auf den Fernseher übertragen, aber erst zur gewählten Zeit gezeigt. Der Fernseher muss dann an oder im Art Mode sein.</p>
+    <div class="row end">
+      <button class="btn ghost" value="cancel">Abbrechen</button>
+      <button class="btn primary" value="ok">Planen</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="matte-dialog" class="matte-dialog">
   <form method="dialog">
     <h3>Passepartout</h3>
@@ -253,10 +275,13 @@
       <span class="label-meta"></span>
     </figcaption>
     <div class="card-actions">
-      <button class="btn soft show" type="button">Auf TV anzeigen</button>
+      <button class="btn soft show" type="button">Anzeigen</button>
       <a class="icon-btn dl" title="Herunterladen (3840×2160 JPEG)" aria-label="Herunterladen" download>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>
       </a>
+      <button class="icon-btn plan-btn" type="button" title="Zu einer Zeit anzeigen" aria-label="Zu einer Zeit anzeigen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      </button>
       <button class="icon-btn matte-btn" type="button" title="Passepartout" aria-label="Passepartout">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="7.5" y="8.5" width="9" height="7"/></svg>
       </button>

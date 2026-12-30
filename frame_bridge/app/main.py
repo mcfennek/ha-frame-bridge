@@ -12,6 +12,7 @@ from . import __version__
 from .config import load_settings
 from .frame import SamsungFrame
 from .ha import HomeAssistant
+from .schedule import ScheduleStore, Scheduler
 from .service import Bridge
 from .storage import ImageStore
 from .oauth import OAuthStore
@@ -38,6 +39,7 @@ async def run() -> None:
     frame = SamsungFrame(settings.tv_host, settings.tv_token_file)
     ha = HomeAssistant()
     bridge = Bridge(settings, store, frame, ha)
+    bridge.scheduler = Scheduler(bridge, ScheduleStore(settings.db_path))
     settings.api_token()  # make sure a token exists before the API can be enabled
 
     servers = [
@@ -57,9 +59,11 @@ async def run() -> None:
     for s in servers:
         # we handle SIGTERM ourselves for both servers; uvicorn would only stop the last one
         s.capture_signals = contextlib.nullcontext  # type: ignore[method-assign]
+    scheduler_task = asyncio.create_task(bridge.scheduler.run_forever())
     try:
         await asyncio.gather(*(s.serve() for s in servers))
     finally:
+        scheduler_task.cancel()
         await frame.close()
         await ha.close()
         log.info("beendet")

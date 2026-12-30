@@ -26,6 +26,7 @@ from .fetch import FetchError
 from .gpt_schema import gpt_schema
 from . import mcp as mcp_server
 from .oauth import OAuthError, OAuthStore, consent_page, redirect_with
+from .schedule import ScheduleError
 from .service import Bridge
 from .storage import InvalidImageId
 from .ai import AIError
@@ -142,6 +143,11 @@ class MatteBody(BaseModel):
 class Mattes(BaseModel):
     types: list[str]
     colors: list[str]
+
+
+class ScheduleBody(BaseModel):
+    at: str = Field(description="Zeitpunkt, z. B. 2027-01-01T00:00 (ohne Zone: Zeitzone von Home Assistant)",
+                    examples=["2027-01-01T00:00"])
 
 
 class ArtModeBody(BaseModel):
@@ -306,6 +312,8 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
     async def delete_image(image_id: str, b: Bridge = Depends(bridge)):
         rec = record_or_404(b, image_id)
         b.store.delete(rec.id)
+        if b.scheduler:
+            b.scheduler.store.forget_image(rec.id)
         return Response(status_code=204)
 
     @r.post("/images/{image_id}/display", tags=["images"], response_model=Image,
@@ -346,6 +354,31 @@ def build_api_router(get_bridge: Callable[[], Bridge], max_bytes: Callable[[], i
         except FrameError as exc:
             raise _frame_http(exc) from None
         return {"content_id": content_id, "matte": matte, "replaced_tv_content_id": replaced}
+
+    def scheduler_or_503(b: Bridge):
+        if b.scheduler is None:
+            raise HTTPException(503, "Zeitplan nicht verfügbar.")
+        return b.scheduler
+
+    @r.post("/images/{image_id}/schedule", tags=["schedule"], status_code=201,
+            summary="Bild zu einer festen Zeit anzeigen (Zeit ohne Zone = Zeitzone von Home Assistant)")
+    async def schedule_image(image_id: str, body: ScheduleBody, b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        rec = record_or_404(b, image_id)
+        try:
+            return await scheduler_or_503(b).add(rec.id, body.at)
+        except ScheduleError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @r.get("/schedules", tags=["schedule"], summary="Geplante und zuletzt ausgeführte Anzeigen")
+    async def list_schedules(b: Bridge = Depends(bridge)) -> dict[str, Any]:
+        sch = scheduler_or_503(b)
+        return {"time_zone": sch.tz.key, "schedules": sch.list()}
+
+    @r.delete("/schedules/{schedule_id}", tags=["schedule"], status_code=204, summary="Geplante Anzeige abbrechen")
+    async def cancel_schedule(schedule_id: str, b: Bridge = Depends(bridge)):
+        if not scheduler_or_503(b).cancel(schedule_id):
+            raise HTTPException(404, "Keine offene Planung mit dieser ID.")
+        return Response(status_code=204)
 
     @r.post("/frame/random", tags=["frame"], response_model=RandomResult,
             summary="Zufälliges eigenes Bild anzeigen (Fernseher und Galerie, nie das aktuelle)")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Zeitplan: Bild zu einer festen Zeit anzeigen (Uhr-Knopf an jedem gespeicherten Bild, Liste „Geplant“ mit Abbrechen). Das Bild wird beim Planen schon auf den Fernseher übertragen; zur Zeit wird es nur noch ausgewählt. Eine Minute vorher wird die Verbindung aufgebaut. Antwortet der Fernseher nicht, neuer Versuch alle 20 s für 15 min. Übersteht Neustarts; Zeiten gelten in der Zeitzone von Home Assistant.
+- API: `POST /api/images/{id}/schedule`, `GET /api/schedules`, `DELETE /api/schedules/{id}`.
+- Kartenknöpfe kürzer („Anzeigen“ / „Läuft gerade“), Karten laufen nicht mehr ineinander.
+
 ## 0.8.4
 
 - Neue Version eines Listenbildes (neuer Eintrag, andere Überschrift, anderes Layout): Erledigte Einträge der bisherigen Liste bleiben erledigt, wenn sie in derselben Kategorie gleich heißen; die Haken malt das Add-on ins neue Bild.

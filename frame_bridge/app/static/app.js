@@ -221,6 +221,9 @@ function renderLocal() {
       await applyMatte(btn, `api/images/${img.id}/matte`, m,
         img.tv_content_id ? "auf dem Fernseher geändert" : "gespeichert – gilt beim Anzeigen");
     });
+    card.querySelector(".plan-btn").addEventListener("click", () => planImage(img));
+    const plan = (state.schedules || []).find((p) => p.image_id === img.id && p.status === "pending");
+    if (plan) card.querySelector(".label-meta").textContent += ` · geplant ${plan.run_at_text}`;
     card.querySelector(".del").addEventListener("click", () => deleteLocal(img));
     card.querySelector(".dl").href = `api/images/${img.id}/file?download=true`;
     grid.append(card);
@@ -232,7 +235,7 @@ function markOnTv() {
     const on = !!state.currentContentId && c.dataset.contentId === state.currentContentId;
     c.classList.toggle("on-tv", on);
     const b = c.querySelector(".show");
-    if (b) { b.textContent = on ? "Wird angezeigt" : "Auf TV anzeigen"; b.disabled = on; }
+    if (b) { b.textContent = on ? "Läuft gerade" : "Anzeigen"; b.disabled = on; }
   });
 }
 async function applyMatte(btn, url, matte, doneText) {
@@ -271,7 +274,7 @@ async function showLocal(img, btn) {
     await api(`api/images/${img.id}/display`, { method: "POST" });
     toast(`„${img.title}“ wird angezeigt`);
     await refreshAll();
-  } catch (e) { toast(e.message, true); btn.textContent = "Auf TV anzeigen"; }
+  } catch (e) { toast(e.message, true); btn.textContent = "Anzeigen"; }
   btn.disabled = false;
 }
 async function deleteFromTv(it, btn) {
@@ -801,11 +804,82 @@ $("btn-copy").addEventListener("click", async () => {
   catch { toast("Kopieren nicht möglich, bitte manuell markieren.", true); }
 });
 
+// ---------------- schedules ----------------
+const pad = (n) => String(n).padStart(2, "0");
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function nextMidnight() { const d = new Date(); d.setHours(24, 0, 0, 0); return d; }
+
+async function loadSchedules() {
+  let res;
+  try { res = await api("api/schedules"); } catch { return; }
+  state.schedules = res.schedules;
+  const open = res.schedules.filter((p) => p.status === "pending");
+  const recent = res.schedules.filter((p) => p.status !== "pending" && p.status !== "cancelled"
+    && Date.now() - new Date(p.done_at || p.run_at).getTime() < 24 * 3600 * 1000);
+  const list = $("planned-list");
+  list.replaceChildren();
+  $("planned").hidden = !open.length && !recent.length;
+  const STATUS = { done: "Angezeigt", failed: "Fehlgeschlagen", missed: "Verpasst" };
+  for (const p of [...open, ...recent]) {
+    const li = document.createElement("li");
+    const img = document.createElement("img");
+    img.alt = ""; img.src = `api/images/${p.image_id}/thumbnail`;
+    const text = document.createElement("div"); text.className = "pl-text";
+    const when = document.createElement("span"); when.className = "pl-when";
+    when.textContent = `${p.run_at_text} Uhr`;
+    const sub = document.createElement("span"); sub.className = "pl-sub";
+    if (p.status === "pending") {
+      sub.textContent = `${p.title || "Bild"} · ${p.prepared ? "liegt bereit auf dem Fernseher" : "wird zur Zeit übertragen"}`;
+      if (p.error) { sub.textContent += ` · ${p.error}`; sub.classList.add("warn"); }
+    } else {
+      sub.textContent = `${p.title || "Bild"} · ${STATUS[p.status] || p.status}${p.error ? " · " + p.error : ""}`;
+      if (p.status !== "done") sub.classList.add("warn");
+    }
+    text.append(when, sub);
+    li.append(img, text);
+    if (p.status === "pending") {
+      const cancel = document.createElement("button");
+      cancel.className = "btn ghost small"; cancel.type = "button"; cancel.textContent = "Abbrechen";
+      cancel.addEventListener("click", async () => {
+        if (!(await confirmDialog(`Anzeige von „${p.title}“ am ${p.run_at_text} Uhr abbrechen?`, "Planung abbrechen", "Behalten"))) return;
+        try { await api(`api/schedules/${p.id}`, { method: "DELETE" }); toast("Planung abgebrochen"); await refreshAll(); }
+        catch (e) { toast(e.message, true); }
+      });
+      li.append(cancel);
+    }
+    list.append(li);
+  }
+}
+
+async function planImage(img) {
+  const d = $("plan-dialog");
+  $("plan-title").textContent = `„${img.title}“`;
+  $("plan-at").min = localInput(new Date(Date.now() + 60000));
+  $("plan-at").value = localInput(nextMidnight());
+  $("plan-midnight").onclick = () => { $("plan-at").value = localInput(nextMidnight()); };
+  d.returnValue = "";
+  const ok = await new Promise((resolve) => {
+    d.addEventListener("close", () => resolve(d.returnValue === "ok"), { once: true });
+    d.showModal();
+  });
+  if (!ok || !$("plan-at").value) return;
+  toast("Wird geplant und auf den Fernseher übertragen …");
+  try {
+    const p = await api(`api/images/${img.id}/schedule`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: $("plan-at").value }),
+    });
+    toast(p.prepared ? `Geplant für ${p.run_at_text} Uhr – liegt bereit auf dem Fernseher`
+                     : `Geplant für ${p.run_at_text} Uhr – ${p.error || "Übertragung zur Zeit"}`, !p.prepared);
+    await refreshAll();
+  } catch (e) { toast(e.message, true); }
+}
+
 // ---------------- boot ----------------
 async function refreshAll() {
+  await loadSchedules();
   await Promise.all([loadImages().catch((e) => toast(e.message, true)), loadStatus()]);
   if (state.tab === "tv") loadTv();
 }
 api("api/settings").then((s) => (state.settings = s)).catch(() => {});
 refreshAll();
-setInterval(() => { if (!document.hidden && !inSettings) loadStatus(); }, 30000);
+setInterval(() => { if (!document.hidden && !inSettings) { loadStatus(); loadSchedules(); } }, 30000);

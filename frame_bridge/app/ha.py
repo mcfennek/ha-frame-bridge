@@ -73,6 +73,15 @@ class HomeAssistant:
             dev["entities"].append({"entity_id": e["entity_id"], "name": e["name"], "state": e["state"]})
         return list(devices.values())
 
+    async def config(self) -> dict[str, Any] | None:
+        """Core configuration (time zone, location)."""
+        if not self.available:
+            return None
+        s = await self._sess()
+        async with s.get(f"{self.base_url}/config") as r:
+            r.raise_for_status()
+            return await r.json()
+
     async def state(self, entity_id: str) -> dict[str, Any] | None:
         if not self.available or not entity_id:
             return None

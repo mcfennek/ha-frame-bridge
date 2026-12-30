@@ -42,6 +42,7 @@ class Bridge:
         self.frame = frame
         self.ha = ha
         self.fetch = fetch_public  # replaceable in tests
+        self.scheduler = None  # set in main / tests
         self.ai = ai_from_settings(settings)  # replaceable in tests
         self._todo = None
 
@@ -144,6 +145,17 @@ class Bridge:
         if art_mode:
             await self.frame.set_artmode(True)
         return self.store.get(image_id) or record
+
+    async def prepare_copy(self, image_id: str) -> str:
+        """Makes sure a fitting copy is on the TV without showing it; returns its content id.
+        Used by schedules so the switch at the set time is only a selection."""
+        record = self.store.get(image_id)
+        if record is None:
+            raise KeyError(image_id)
+        remote = {i["content_id"]: i for i in await self.frame.list_remote()}
+        for cid in self._copy_candidates(record, record.matte, remote):
+            return cid
+        return await self._upload_variant(record)
 
     async def _upload_variant(self, record: ImageRecord) -> str:
         """4K without matte; 1920x1080 with matte, because the TV refuses mattes on 4K pictures."""
